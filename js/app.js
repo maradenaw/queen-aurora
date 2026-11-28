@@ -9,8 +9,9 @@ import { Visualizer, paletteFromUrl } from './visualizer.js';
 import { techLabel, isHiRes, formatName } from './metadata.js';
 import * as V from './views.js';
 import * as U from './updates.js';
+import { t as T, translateStatic, LANG } from './i18n.js';
 
-A.version = '1.3.2';
+A.version = '1.4.0';
 const DEFAULTS = {
   theme: 'dark', profile: 'adaptive', minimalPath: true, volume: 0.8, muted: false,
   eqEnabled: false, eq: [...EQ_PRESETS.Flat], preamp: 0, eqPreset: 'Flat', eqCustom: {}, clipGuard: true,
@@ -68,16 +69,16 @@ let refreshT; const softRefresh = () => { clearTimeout(refreshT); refreshT = set
 
 function mobileSearch() {
   const box = document.createElement('label'); box.className = 'search'; box.style.marginBottom = '10px';
-  box.innerHTML = `${icon('search')}<input type="search" placeholder="Cari lagu, album, artis" value="${esc(A.searchQ || '')}" autocomplete="off">`;
+  box.innerHTML = `${icon('search')}<input type="search" placeholder="${T('Cari lagu, album, artis')}" value="${esc(A.searchQ || '')}" autocomplete="off">`;
   $('#view').prepend(box);
   const inp = box.querySelector('input'); inp.oninput = () => { A.searchQ = inp.value; $('#search').value = inp.value; A.applySearch && A.applySearch(); };
   if (!A.searchQ) setTimeout(() => inp.focus(), 50);
 }
 
 function buildNav() {
-  $('#nav').innerHTML = NAV.map(([r, ic, n]) => `<button class="nav-i" data-r="${r}">${icon(ic)}<span>${n}</span></button>`).join('');
+  $('#nav').innerHTML = NAV.map(([r, ic, n]) => `<button class="nav-i" data-r="${r}">${icon(ic)}<span>${T('nav|' + n)}</span></button>`).join('');
   $('#nav').onclick = (e) => { const b = e.target.closest('[data-r]'); if (b) A.go(b.dataset.r); };
-  $('#tabbar').innerHTML = TABS.map(([r, ic, n]) => `<button data-r="${r}">${icon(ic)}<span>${n}</span></button>`).join('');
+  $('#tabbar').innerHTML = TABS.map(([r, ic, n]) => `<button data-r="${r}">${icon(ic)}<span>${T('nav|' + n)}</span></button>`).join('');
   $('#tabbar').onclick = (e) => { const b = e.target.closest('[data-r]'); if (b) A.go(b.dataset.r); };
   $('#newPlaylist').innerHTML = icon('plus');
   $('#newPlaylist').onclick = () => A.action('new-playlist');
@@ -85,7 +86,7 @@ function buildNav() {
   buildSidePlaylists();
 }
 function buildSidePlaylists() {
-  $('#sidePlaylists').innerHTML = playlists.list().map(p => `<button class="nav-i" data-id="${esc(p.id)}">${icon('playlist')}<span>${esc(p.name)}</span></button>`).join('') || '<span class="faint" style="font-size:12.5px;padding:6px 10px">Belum ada playlist</span>';
+  $('#sidePlaylists').innerHTML = playlists.list().map(p => `<button class="nav-i" data-id="${esc(p.id)}">${icon('playlist')}<span>${esc(p.name)}</span></button>`).join('') || `<span class="faint" style="font-size:12.5px;padding:6px 10px">${T('Belum ada playlist')}</span>`;
   $('#sidePlaylists').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) A.go('playlist:' + b.dataset.id); };
 }
 
@@ -93,7 +94,7 @@ function buildSidePlaylists() {
 A.action = async (act, arg) => {
   try {
     switch (act) {
-      case 'folder': { const before = library.list().length; await library.addFolder(); toast(`${library.list().length - before} lagu ditambahkan`); break; }
+      case 'folder': { const before = library.list().length; await library.addFolder(); toast(T('{n} lagu ditambahkan', { n: library.list().length - before })); break; }
       // file tunggal disalin ke aplikasi, agar Chrome tidak meminta izin untuk setiap lagu
       case 'files': A.action('import'); break;
       case 'migrate': {
@@ -103,34 +104,34 @@ A.action = async (act, arg) => {
         const map = await library.migrateHandlesToFolder(f.id);
         await playlists.replaceIds(map); A.player.remapIds(map);
         const left = library.handleTracks().length;
-        toast(`${map.size} lagu dipindahkan ke folder "${f.name}". Izin cukup sekali untuk satu folder.` + (left ? ` ${left} lagu lain ada di folder berbeda — ulangi untuk folder tersebut.` : ''), 7000);
+        toast(T('{n} lagu dipindahkan ke folder "{f}". Izin cukup sekali untuk satu folder.', { n: map.size, f: f.name }) + (left ? ' ' + T('{n} lagu lain ada di folder berbeda — ulangi untuk folder tersebut.', { n: left }) : ''), 7000);
         checkHandleTracks(); A.refresh(); break;
       }
       case 'import': {
         const files = await pickFile('audio/*,.mp3,.m4a,.aac,.flac,.wav,.aif,.aiff,.ogg,.opus', true); if (!files.length) return;
         requestPersistence();
         const n = await library.importFiles(files); const fail = library.lastFailed || [];
-        if (fail.length) sheet(`<p>${n} lagu berhasil diimpor. ${fail.length} lagu gagal:</p><ul>${fail.map(f => `<li><b>${esc(f.name)}</b> — ${esc(f.reason)}</li>`).join('')}</ul><p class="muted">Lagu yang gagal bisa dicoba impor lagi. Bila file tersimpan di Google Drive/awan, unduh dulu ke penyimpanan HP.</p>`, { title: 'Hasil impor' });
-        else toast(n ? `${n} lagu diimpor` : 'Semua lagu sudah ada di pustaka');
+        if (fail.length) sheet(`<p>${T('{n} lagu berhasil diimpor.', { n })} ${T('{n} lagu gagal:', { n: fail.length })}</p><ul>${fail.map(f => `<li><b>${esc(f.name)}</b> — ${esc(f.reason)}</li>`).join('')}</ul><p class="muted">${T('Lagu yang gagal bisa dicoba impor lagi. Bila file tersimpan di Google Drive/awan, unduh dulu ke penyimpanan HP.')}</p>`, { title: T('Hasil impor') });
+        else toast(n ? T('{n} lagu diimpor', { n }) : T('Semua lagu sudah ada di pustaka'));
         break;
       }
-      case 'rescan': { const f = library.folders.get(arg); const n = await library.scanFolder(f); toast(n ? `${n} lagu baru ditemukan` : 'Pustaka sudah terbaru'); break; }
-      case 'rescan-all': { for (const f of library.folders.values()) await library.scanFolder(f); toast('Pemindaian selesai'); break; }
+      case 'rescan': { const f = library.folders.get(arg); const n = await library.scanFolder(f); toast(n ? T('{n} lagu baru ditemukan', { n }) : T('Pustaka sudah terbaru')); break; }
+      case 'rescan-all': { for (const f of library.folders.values()) await library.scanFolder(f); toast(T('Pemindaian selesai')); break; }
       case 'radio': A.go('radio'); break;
-      case 'shuffle': { const ids = library.list().filter(t => !t.broken && !t.missing).map(t => t.id); if (!ids.length) return toast('Pustaka masih kosong'); A.player.setShuffle(true); A.player.playTracks(ids, Math.floor(Math.random() * ids.length)); break; }
+      case 'shuffle': { const ids = library.list().filter(t => !t.broken && !t.missing).map(t => t.id); if (!ids.length) return toast(T('Pustaka masih kosong')); A.player.setShuffle(true); A.player.playTracks(ids, Math.floor(Math.random() * ids.length)); break; }
       case 'resume': A.player.toggle(); break;
-      case 'new-playlist': { const n = await ask('Nama playlist baru', { placeholder: 'mis. Perjalanan Pagi' }); if (n) { const p = await playlists.create(n); A.go('playlist:' + p.id); } break; }
-      case 'import-m3u': { const [f] = await pickFile('.m3u,.m3u8,audio/x-mpegurl'); if (!f) return; const r = await playlists.fromM3U(await f.text(), f.name.replace(/\.m3u8?$/i, '')); toast(`${r.matched} lagu cocok${r.missing ? `, ${r.missing} tidak ditemukan di pustaka` : ''}`); A.go('playlist:' + r.playlist.id); break; }
+      case 'new-playlist': { const n = await ask(T('Nama playlist baru'), { placeholder: T('mis. Perjalanan Pagi') }); if (n) { const p = await playlists.create(n); A.go('playlist:' + p.id); } break; }
+      case 'import-m3u': { const [f] = await pickFile('.m3u,.m3u8,audio/x-mpegurl'); if (!f) return; const r = await playlists.fromM3U(await f.text(), f.name.replace(/\.m3u8?$/i, '')); toast(T('{n} lagu cocok', { n: r.matched }) + (r.missing ? ', ' + T('{n} tidak ditemukan di pustaka', { n: r.missing }) : '')); A.go('playlist:' + r.playlist.id); break; }
       case 'eq': V.eqSheet(); break;
       case 'install': if (A.installPrompt) { A.installPrompt.prompt(); const r = await A.installPrompt.userChoice; if (r.outcome === 'accepted') { A.installPrompt = null; updateInstallBtn(); } } else installHelp(); break;
       case 'shortcuts': V.shortcutsSheet(); break;
     }
   } catch (err) {
     if (err && err.name === 'AbortError') return; // pengguna menutup pemilih file
-    console.error(err); toast(err && err.message ? 'Gagal: ' + err.message : 'Terjadi kesalahan');
+    console.error(err); toast(err && err.message ? T('Gagal: {x}', { x: err.message }) : T('Terjadi kesalahan'));
   }
 };
-A.toggleFav = async (t) => { await library.update(t.id, { favorite: !t.favorite }); updateBar(); toast(t.favorite ? 'Ditambahkan ke favorit' : 'Dihapus dari favorit'); };
+A.toggleFav = async (t) => { await library.update(t.id, { favorite: !t.favorite }); updateBar(); toast(T(t.favorite ? 'Ditambahkan ke favorit' : 'Dihapus dari favorit')); };
 
 // ---------------------------------------------------------------- pengaturan
 let saveT;
@@ -157,8 +158,8 @@ function updateTime() {
 }
 async function updateBar() {
   const p = A.player, t = p.track, st = p.station;
-  const title = t ? t.title : st ? st.name : 'Belum ada lagu';
-  const sub = t ? t.artist : st ? 'Radio Internet · siaran langsung' : 'Pilih lagu untuk diputar';
+  const title = t ? t.title : st ? st.name : T('Belum ada lagu');
+  const sub = t ? t.artist : st ? T('Radio Internet · siaran langsung') : T('Pilih lagu untuk diputar');
   $('#plTitle').textContent = $('#npTitle').textContent = $('#immTitle').textContent = title;
   $('#plArtist').textContent = $('#npArtist').textContent = $('#immArtist').textContent = sub;
   $('#npAlbum').textContent = t ? `${t.album}${t.year ? ' · ' + t.year : ''}` : '';
@@ -172,8 +173,8 @@ async function updateBar() {
   const chip = $('#qualityChip');
   if (t && t.tech?.codec) { chip.hidden = false; chip.innerHTML = (isHiRes(t.tech) ? '<i class="hires">HI-RES</i>' : '') + esc(shortTech(t.tech)); chip.classList.toggle('gold', isHiRes(t.tech)); }
   else chip.hidden = true;
-  $('#npTech').innerHTML = t ? [isHiRes(t.tech) ? '<span class="chip gold">Hi-Res Lossless</span>' : t.tech?.lossless ? '<span class="chip">Lossless</span>' : '', t.tech ? `<span class="chip">${esc(techLabel(t.tech))}</span>` : ''].join('') : st ? '<span class="chip">Siaran langsung</span>' : '';
-  $('#npSrc').textContent = st ? 'Radio Internet' : t ? `Dari ${A.player.queue.length} lagu dalam antrean` : 'Sedang diputar';
+  $('#npTech').innerHTML = t ? [isHiRes(t.tech) ? '<span class="chip gold">Hi-Res Lossless</span>' : t.tech?.lossless ? '<span class="chip">Lossless</span>' : '', t.tech ? `<span class="chip">${esc(techLabel(t.tech))}</span>` : ''].join('') : st ? `<span class="chip">${T('Siaran langsung')}</span>` : '';
+  $('#npSrc').textContent = st ? T('Radio Internet') : t ? T('Dari {n} lagu dalam antrean', { n: A.player.queue.length }) : T('Sedang diputar');
   updateStatus(); updateTime(); miniUpdate(true);
   if (!$('#np').hidden) renderNpPanel();
 }
@@ -183,7 +184,7 @@ function updateStatus() {
   for (const b of [$('#btnPlay'), $('#npPlay'), $('#immPlay')]) b.innerHTML = pIcon(playing);
   const sh = A.settings.shuffle, rp = A.settings.repeat;
   for (const b of [$('#btnShuffle'), $('#npShuffle')]) { b.classList.toggle('on', sh); }
-  for (const [b, one] of [[$('#btnRepeat'), $('#rep1')], [$('#npRepeat'), $('#npRep1')]]) { b.classList.toggle('on', rp !== 'off'); one.textContent = rp === 'one' ? '1' : ''; b.title = { off: 'Ulangi: mati', all: 'Ulangi: semua', one: 'Ulangi: satu lagu' }[rp]; }
+  for (const [b, one] of [[$('#btnRepeat'), $('#rep1')], [$('#npRepeat'), $('#npRep1')]]) { b.classList.toggle('on', rp !== 'off'); one.textContent = rp === 'one' ? '1' : ''; b.title = T({ off: 'Ulangi: mati', all: 'Ulangi: semua', one: 'Ulangi: satu lagu' }[rp]); }
   const radio = p.mode === 'radio';
   for (const id of ['btnPrev', 'btnNext', 'npPrev', 'npNext', 'btnShuffle', 'btnRepeat', 'npShuffle', 'npRepeat', 'immPrev', 'immNext']) $('#' + id).disabled = radio;
   $('#seek').disabled = $('#npSeek').disabled = radio;
@@ -197,8 +198,8 @@ function bindBar() {
   $('#btnPlay').onclick = $('#npPlay').onclick = $('#immPlay').onclick = () => p.toggle();
   $('#btnNext').onclick = $('#npNext').onclick = $('#immNext').onclick = () => p.next();
   $('#btnPrev').onclick = $('#npPrev').onclick = $('#immPrev').onclick = () => p.prev();
-  $('#btnShuffle').onclick = $('#npShuffle').onclick = () => { p.setShuffle(!A.settings.shuffle); A.save(); toast(A.settings.shuffle ? 'Acak aktif' : 'Acak mati'); };
-  $('#btnRepeat').onclick = $('#npRepeat').onclick = () => { const n = { off: 'all', all: 'one', one: 'off' }[A.settings.repeat]; p.setRepeat(n); A.save(); toast({ off: 'Ulangi mati', all: 'Ulangi semua', one: 'Ulangi satu lagu' }[n]); };
+  $('#btnShuffle').onclick = $('#npShuffle').onclick = () => { p.setShuffle(!A.settings.shuffle); A.save(); toast(T(A.settings.shuffle ? 'Acak aktif' : 'Acak mati')); };
+  $('#btnRepeat').onclick = $('#npRepeat').onclick = () => { const n = { off: 'all', all: 'one', one: 'off' }[A.settings.repeat]; p.setRepeat(n); A.save(); toast(T({ off: 'Ulangi mati', all: 'Ulangi semua', one: 'Ulangi satu lagu' }[n])); };
   for (const id of ['btnShuffle', 'npShuffle']) $('#' + id).innerHTML = icon('shuffle');
   for (const id of ['btnRepeat', 'npRepeat']) $('#' + id).insertAdjacentHTML('afterbegin', icon('repeat'));
   $('#btnPrev').innerHTML = $('#npPrev').innerHTML = $('#immPrev').innerHTML = icon('prev');
@@ -226,10 +227,10 @@ function bindBar() {
 // ---------------------------------------------------------------- antrean
 function queueHTML() {
   const q = A.player.queue;
-  if (!q.length) return `<div class="empty" style="padding:30px">${icon('queue')}<b>Antrean kosong</b>Putar lagu, album, atau playlist untuk mengisi antrean.</div>`;
+  if (!q.length) return `<div class="empty" style="padding:30px">${icon('queue')}<b>${T('Antrean kosong')}</b>${T('Putar lagu, album, atau playlist untuk mengisi antrean.')}</div>`;
   const ci = q.currentIndex;
-  return `<div class="row-end" style="margin:0 0 8px;justify-content:space-between"><span class="muted" style="font-size:13px">${q.length} lagu${A.settings.shuffle ? ' · urutan putar diacak' : ''}</span><button class="btn sm" data-qclear>Kosongkan</button></div><div class="qlist">` +
-    q.entries.map((en, i) => { const t = library.get(en.id); if (!t) return ''; return `<div class="qrow ${i === ci ? 'cur' : ''}" data-index="${i}"><span class="icon-btn sm drag" aria-label="Geser">${icon('drag')}</span><div class="art" data-art="${esc(t.id)}">${icon('song')}</div><div class="t-text" data-qplay="${i}" style="cursor:pointer"><span class="t-title"><span>${esc(t.title)}</span></span><span class="t-sub">${esc(t.artist)}</span></div><span class="t-dur">${fmtTime(t.duration)}</span><button class="icon-btn sm" data-qrm="${i}" aria-label="Hapus dari antrean">${icon('close')}</button></div>`; }).join('') + '</div>';
+  return `<div class="row-end" style="margin:0 0 8px;justify-content:space-between"><span class="muted" style="font-size:13px">${T('{n} lagu', { n: q.length })}${A.settings.shuffle ? ' · ' + T('urutan putar diacak') : ''}</span><button class="btn sm" data-qclear>${T('Kosongkan')}</button></div><div class="qlist">` +
+    q.entries.map((en, i) => { const t = library.get(en.id); if (!t) return ''; return `<div class="qrow ${i === ci ? 'cur' : ''}" data-index="${i}"><span class="icon-btn sm drag" aria-label="${T('Geser')}">${icon('drag')}</span><div class="art" data-art="${esc(t.id)}">${icon('song')}</div><div class="t-text" data-qplay="${i}" style="cursor:pointer"><span class="t-title"><span>${esc(t.title)}</span></span><span class="t-sub">${esc(t.artist)}</span></div><span class="t-dur">${fmtTime(t.duration)}</span><button class="icon-btn sm" data-qrm="${i}" aria-label="${T('Hapus dari antrean')}">${icon('close')}</button></div>`; }).join('') + '</div>';
 }
 function bindQueue(root, rerender) {
   fillArt(root);
@@ -243,7 +244,7 @@ function bindQueue(root, rerender) {
 }
 let queueSheetRef = null;
 function queueSheet() {
-  const s = sheet(queueHTML(), { title: 'Antrean', onClose: () => (queueSheetRef = null) });
+  const s = sheet(queueHTML(), { title: T('Antrean'), onClose: () => (queueSheetRef = null) });
   queueSheetRef = () => { s.body.innerHTML = queueHTML(); bindQueue(s.body, queueSheetRef); };
   bindQueue(s.body, queueSheetRef);
 }
@@ -269,16 +270,16 @@ function renderNpPanel() {
   if (npTab === 'queue') { panel.innerHTML = queueHTML(); bindQueue(panel, renderNpPanel); return; }
   if (npTab === 'details') {
     const t = p.track; const out = A.engine.outputInfo();
-    panel.innerHTML = t ? `<dl class="kv">${[['Format', techLabel(t.tech)], ['Kontainer', t.tech?.container], ['Lossless', t.tech?.lossless == null ? null : t.tech.lossless ? 'Ya' : 'Tidak'], ['Bitrate', t.tech?.bitrate ? t.tech.bitrate + ' kbps' : null], ['Diputar', (t.playCount || 0) + ' kali'], ['Rating', t.rating ? '★'.repeat(t.rating) : '—'], ['Genre', t.genre]].filter(([, v]) => v != null && v !== '').map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
-      <div class="report"><b style="color:var(--text)">Profil: ${esc(({ adaptive: 'Adaptive', standard: 'Standard', high: 'High Quality', audiophile: 'Audiophile' })[A.settings.profile])}</b><ul>${A.engine.processingReport(t).map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>
-      <div class="row-end" style="justify-content:flex-start"><button class="btn sm" id="npInfo">${icon('info')}Info lengkap</button><button class="btn sm" id="npAddPl">${icon('playlist')}Tambah ke playlist</button></div>`
-      : p.station ? `<div class="report"><ul>${A.engine.processingReport(null).map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>` : '<p class="muted">Belum ada lagu.</p>';
+    panel.innerHTML = t ? `<dl class="kv">${[[T('Format'), techLabel(t.tech)], [T('Kontainer'), t.tech?.container], ['Lossless', t.tech?.lossless == null ? null : t.tech.lossless ? T('Ya') : T('Tidak')], ['Bitrate', t.tech?.bitrate ? t.tech.bitrate + ' kbps' : null], [T('Diputar'), T('{n} kali', { n: t.playCount || 0 })], ['Rating', t.rating ? '★'.repeat(t.rating) : '—'], ['Genre', t.genre]].filter(([, v]) => v != null && v !== '').map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+      <div class="report"><b style="color:var(--text)">${T('Profil')}: ${esc(({ adaptive: 'Adaptive', standard: 'Standard', high: 'High Quality', audiophile: 'Audiophile' })[A.settings.profile])}</b><ul>${A.engine.processingReport(t).map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>
+      <div class="row-end" style="justify-content:flex-start"><button class="btn sm" id="npInfo">${icon('info')}${T('Info lengkap')}</button><button class="btn sm" id="npAddPl">${icon('playlist')}${T('Tambah ke playlist')}</button></div>`
+      : p.station ? `<div class="report"><ul>${A.engine.processingReport(null).map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>` : `<p class="muted">${T('Belum ada lagu.')}</p>`;
     const i = $('#npInfo'); if (i) i.onclick = () => V.infoSheet(t);
     const a = $('#npAddPl'); if (a) a.onclick = () => V.addToPlaylist([t.id]);
     return;
   }
   const L = p.lyrics;
-  if (!L || !L.lines.length) { panel.innerHTML = `<div class="empty" style="padding:40px 10px">${icon('lyrics')}<b>Lirik tidak tersedia</b>Lirik ditampilkan bila tersimpan di dalam file lagu, atau ada file <b>.lrc</b> dengan nama yang sama di folder lagu.</div>`; return; }
+  if (!L || !L.lines.length) { panel.innerHTML = `<div class="empty" style="padding:40px 10px">${icon('lyrics')}<b>${T('Lirik tidak tersedia')}</b>${T('Lirik ditampilkan bila tersimpan di dalam file lagu, atau ada file <b>.lrc</b> dengan nama yang sama di folder lagu.')}</div>`; return; }
   panel.innerHTML = `<div class="lyrics ${L.synced ? '' : 'plain'}">${L.lines.map((l, i) => `<p data-l="${i}" ${L.synced ? `data-t="${l.t}" style="cursor:pointer"` : ''}>${esc(l.text) || '&nbsp;'}</p>`).join('')}</div>`;
   if (L.synced) panel.querySelector('.lyrics').onclick = (ev) => { const x = ev.target.closest('[data-t]'); if (x) p.seek(+x.dataset.t); };
   lastLyric = -1;
@@ -296,8 +297,8 @@ function bindNP() {
   $('#npClose').innerHTML = icon('down'); $('#npClose').onclick = () => history.back();
   $('#npMore').innerHTML = icon('more');
   $('#npMore').onclick = (ev) => { const t = A.player.track; if (t) V.trackMenu(ev.currentTarget, t, [], 0); };
-  $('#npLyr').innerHTML = icon('lyrics') + '<span>Lirik</span>'; $('#npLyr').onclick = () => npPanel(true, 'lyrics');
-  $('#npQue').innerHTML = icon('queue') + '<span>Antrean</span>'; $('#npQue').onclick = () => npPanel(true, 'queue');
+  $('#npLyr').innerHTML = icon('lyrics') + `<span>${T('Lirik')}</span>`; $('#npLyr').onclick = () => npPanel(true, 'lyrics');
+  $('#npQue').innerHTML = icon('queue') + `<span>${T('Antrean')}</span>`; $('#npQue').onclick = () => npPanel(true, 'queue');
   $('#npPanelClose').innerHTML = icon('down'); $('#npPanelClose').onclick = () => npPanel(false);
   // tarik ke bawah untuk menutup panel
   { let y0 = null; const head = $('#npRight .np-sheet-head');
@@ -309,7 +310,7 @@ function bindNP() {
   $('#npEQ').innerHTML = icon('eq') + '<span>Equalizer</span>'; $('#npEQ').onclick = () => V.eqSheet();
   $('#npVis').innerHTML = icon('visual') + '<span>Visual</span>'; $('#npVis').onclick = (ev) => visMenu(ev.currentTarget);
   $('#npImm').innerHTML = icon('expand') + '<span>Immersive</span>'; $('#npImm').onclick = openImm;
-  $('#npSleep').innerHTML = icon('timer') + '<span>Timer</span>'; $('#npSleep').onclick = (ev) => menu(ev.currentTarget, [['Mati', 0], ['15 menit', 15], ['30 menit', 30], ['45 menit', 45], ['60 menit', 60], ['Akhir lagu ini', 'end']].map(([n, v]) => ({ label: n, icon: 'timer', action: () => { A.player.setSleep(v); toast(v ? 'Timer tidur: ' + V.sleepText() : 'Timer tidur mati'); } })));
+  $('#npSleep').innerHTML = icon('timer') + '<span>Timer</span>'; $('#npSleep').onclick = (ev) => menu(ev.currentTarget, [['Mati', 0], ['15 menit', 15], ['30 menit', 30], ['45 menit', 45], ['60 menit', 60], ['Akhir lagu ini', 'end']].map(([n, v]) => ({ label: T(n), icon: 'timer', action: () => { A.player.setSleep(v); toast(v ? T('Timer tidur: {x}', { x: V.sleepText() }) : T('Timer tidur mati')); } })));
   window.addEventListener('popstate', () => {
     if (!$('#imm').hidden) closeImm();
     else if (!$('#np').hidden && $('#np').classList.contains('panel-open')) { npPanel(false); history.pushState({ np: 1 }, ''); } // tombol kembali HP menutup panel dulu
@@ -318,8 +319,8 @@ function bindNP() {
   A.vis[0].onStatus = (n) => ($('#npVisNote').textContent = n);
 }
 function visMenu(anchor) {
-  const modes = [['auto', 'Otomatis'], ['spectrum', 'Dynamic Spectrum'], ['waveform', 'Audio Waveform'], ['ambient', 'Ambient Aurora'], ['artwork', 'Album Art Reactive'], ['off', 'Mati']];
-  menu(anchor, modes.map(([v, n]) => ({ label: (A.settings.visMode === v ? '✓ ' : '') + n, icon: 'visual', action: async () => { A.settings.visMode = v; A.save(); if (v === 'artwork') updateBar(); $('#immMode').textContent = 'Visual: ' + n; } })));
+  const modes = [['auto', 'Otomatis'], ['spectrum', 'Dynamic Spectrum'], ['waveform', 'Audio Waveform'], ['ambient', 'Ambient Aurora'], ['artwork', 'Album Art Reactive'], ['off', 'Mati']].map(([v, n]) => [v, T(n)]);
+  menu(anchor, modes.map(([v, n]) => ({ label: (A.settings.visMode === v ? '✓ ' : '') + n, icon: 'visual', action: async () => { A.settings.visMode = v; A.save(); if (v === 'artwork') updateBar(); $('#immMode').textContent = T('Visual: {x}', { x: n }); } })));
 }
 
 // ---------------------------------------------------------------- Immersive
@@ -334,7 +335,7 @@ function poke() { $('#immUi').classList.remove('idle'); clearTimeout(idleT); idl
 function bindImm() {
   $('#immClose').innerHTML = icon('close'); $('#immClose').onclick = () => history.back();
   const names = { auto: 'Otomatis', spectrum: 'Dynamic Spectrum', waveform: 'Audio Waveform', ambient: 'Ambient Aurora', artwork: 'Album Art Reactive', off: 'Mati' };
-  $('#immMode').textContent = 'Visual: ' + names[A.settings.visMode];
+  $('#immMode').textContent = T('Visual: {x}', { x: T(names[A.settings.visMode]) });
   $('#immMode').onclick = (ev) => visMenu(ev.currentTarget);
   $('#imm').addEventListener('pointermove', poke); $('#imm').addEventListener('click', poke);
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !$('#imm').hidden && A.settings.immFullscreen !== false && !env.iOS) history.back(); });
@@ -344,7 +345,7 @@ function bindImm() {
 // ---------------------------------------------------------------- Mini Player (jendela mengambang, selalu di atas)
 let miniWin = null;
 async function openMini() {
-  if (!('documentPictureInPicture' in window)) { toast('Mini player mengambang hanya tersedia di Chrome/Edge desktop versi terbaru.'); return; }
+  if (!('documentPictureInPicture' in window)) { toast(T('Mini player mengambang hanya tersedia di Chrome/Edge desktop versi terbaru.')); return; }
   if (miniWin) { miniWin.focus(); return; }
   try {
     miniWin = await documentPictureInPicture.requestWindow({ width: 360, height: 132 });
@@ -357,7 +358,7 @@ async function openMini() {
     d.getElementById('mPlay').onclick = () => A.player.toggle(); d.getElementById('mNext').onclick = () => A.player.next(); d.getElementById('mPrev').onclick = () => A.player.prev();
     miniWin.addEventListener('pagehide', () => { miniWin = null; });
     miniUpdate(true);
-  } catch (e) { miniWin = null; toast('Mini player tidak dapat dibuka: ' + e.message); }
+  } catch (e) { miniWin = null; toast(T('Mini player tidak dapat dibuka: {x}', { x: e.message })); }
 }
 async function miniUpdate(full = false) {
   if (!miniWin) return; const d = miniWin.document; const p = A.player, t = p.track;
@@ -365,7 +366,7 @@ async function miniUpdate(full = false) {
   d.getElementById('mBar').style.width = dur && p.mode === 'local' ? (e.currentTime / dur * 100) + '%' : '0';
   if (!full) return;
   d.getElementById('mT').textContent = t ? t.title : p.station?.name || 'Queen Aurora';
-  d.getElementById('mA').textContent = t ? t.artist : p.station ? 'Radio Internet' : '';
+  d.getElementById('mA').textContent = t ? t.artist : p.station ? T('Radio Internet') : '';
   d.getElementById('mPlay').innerHTML = pIcon(p.playing);
   const art = t ? await library.artUrl(t) : p.station?.art; const el = d.getElementById('mArt');
   el.style.backgroundImage = art ? `url("${art}")` : ''; el.classList.toggle('has-art', !!art);
@@ -374,6 +375,7 @@ async function miniUpdate(full = false) {
 // ---------------------------------------------------------------- pintasan keyboard
 function bindKeys() {
   document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && document.querySelector('.menu')) return; // Esc menutup menu saja, bukan layar di belakangnya
     if (V.isSelecting() && !ev.target.closest('input:not([type=range]),textarea,select') && !$('#sheet').classList.contains('open')) {
       if (ev.key === 'Escape') { ev.preventDefault(); V.exitSelect(); return; }
       if ((ev.metaKey || ev.ctrlKey) && /^a$/i.test(ev.key)) { ev.preventDefault(); V.selectAll(true); return; }
@@ -408,7 +410,7 @@ async function checkPermissions() {
   const b = $('#banner');
   if (!need.length) { b.hidden = true; return; }
   b.hidden = false;
-  b.innerHTML = `${icon('folder')}<span>Izinkan Queen Aurora membaca folder musik Anda (${need.map(f => esc(f.name)).join(', ')}) untuk sesi ini.</span><button class="btn sm primary" id="grant">Izinkan</button>`;
+  b.innerHTML = `${icon('folder')}<span>${T('Izinkan Queen Aurora membaca folder musik Anda ({x}) untuk sesi ini.', { x: need.map(f => esc(f.name)).join(', ') })}</span><button class="btn sm primary" id="grant">${T('Izinkan')}</button>`;
   $('#grant').onclick = async () => {
     for (const f of need) await library.folderPermission(f, true);
     b.hidden = true;
@@ -421,16 +423,16 @@ function checkHandleTracks() {
   const n = library.handleTracks().length; const b = $('#banner');
   if (!n || !caps.folderAccess) { if (b.dataset.kind === 'handles') { b.hidden = true; b.dataset.kind = ''; } return; }
   b.hidden = false; b.dataset.kind = 'handles';
-  b.innerHTML = `${icon('folder')}<span>${n} lagu ditambahkan satu per satu, sehingga Chrome meminta izin setiap kali lagu berganti. Pilih <b>folder</b> tempat lagu-lagu itu disimpan agar izin cukup sekali. Favorit, playlist, dan riwayat tetap utuh.</span><button class="btn sm primary" id="migrateBtn">Pilih folder</button>`;
+  b.innerHTML = `${icon('folder')}<span>${T('{n} lagu ditambahkan satu per satu, sehingga Chrome meminta izin setiap kali lagu berganti. Pilih <b>folder</b> tempat lagu-lagu itu disimpan agar izin cukup sekali. Favorit, playlist, dan riwayat tetap utuh.', { n })}</span><button class="btn sm primary" id="migrateBtn">${T('Pilih folder')}</button>`;
   $('#migrateBtn').onclick = () => A.action('migrate');
 }
 function updateInstallBtn() {
   const b = $('#installBtn'); const show = !A.installed && (A.installPrompt || env.iOS);
-  b.hidden = !show; b.innerHTML = icon('install') + 'Instal aplikasi'; b.onclick = () => A.action('install');
+  b.hidden = !show; b.innerHTML = icon('install') + T('Instal aplikasi'); b.onclick = () => A.action('install');
 }
 function installHelp() {
-  sheet(env.iOS ? `<ol style="line-height:1.9;padding-left:20px"><li>Buka alamat aplikasi ini di <b>Safari</b>.</li><li>Ketuk tombol <b>Bagikan</b> (kotak dengan panah ke atas).</li><li>Pilih <b>Tambah ke Layar Utama</b>, lalu <b>Tambah</b>.</li></ol>`
-    : `<p>Di Chrome atau Edge: klik ikon <b>Instal</b> di ujung kanan bilah alamat, atau menu ⋮ → <b>Simpan dan bagikan</b> → <b>Instal Queen Aurora</b>.</p><p class="muted">Di Android: menu ⋮ → <b>Instal aplikasi</b> / <b>Tambahkan ke layar utama</b>.</p>`, { title: 'Instal Queen Aurora' });
+  sheet(env.iOS ? `<ol style="line-height:1.9;padding-left:20px"><li>${T('Buka alamat aplikasi ini di <b>Safari</b>.')}</li><li>${T('Ketuk tombol <b>Bagikan</b> (kotak dengan panah ke atas).')}</li><li>${T('Pilih <b>Tambah ke Layar Utama</b>, lalu <b>Tambah</b>.')}</li></ol>`
+    : `<p>${T('Di Chrome atau Edge: klik ikon <b>Instal</b> di ujung kanan bilah alamat, atau menu ⋮ → <b>Simpan dan bagikan</b> → <b>Instal Queen Aurora</b>.')}</p><p class="muted">${T('Di Android: menu ⋮ → <b>Instal aplikasi</b> / <b>Tambahkan ke layar utama</b>.')}</p>`, { title: T('Instal Queen Aurora') });
 }
 function registerSW() {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
@@ -453,6 +455,8 @@ function registerSW() {
 
 // ---------------------------------------------------------------- mulai
 async function boot() {
+  translateStatic();
+  try { caches.open('qa-meta').then((c) => c.put('lang', new Response(LANG))).catch(() => {}); } catch (e) {} // bahasa untuk notifikasi latar belakang
   await openDB();
   A.settings = { ...DEFAULTS, ...(await kv.get('settings', {})) };
   A.applyTheme();
@@ -473,11 +477,11 @@ async function boot() {
   P.addEventListener('queue', () => { if (queueSheetRef) queueSheetRef(); if (!$('#np').hidden && npTab === 'queue') renderNpPanel(); });
   P.addEventListener('toast', (e) => toast(e.detail, 4500));
   P.addEventListener('lyrics', () => { if (!$('#np').hidden && npTab === 'lyrics') renderNpPanel(); });
-  P.addEventListener('needs-permission', () => { checkPermissions(); toast('Klik "Izinkan" agar lagu dari folder bisa diputar.'); });
-  P.addEventListener('radio-error', (e) => { const s = e.detail; toast(`${s ? s.name + ': ' : ''}siaran tidak dapat diputar. Mungkin stasiun sedang offline, alamatnya bukan stream audio, atau hanya tersedia lewat http. Coba stasiun lain di Radio → Jelajahi.`, 6500); if (A.route === 'radio') V.paintStations(); });
+  P.addEventListener('needs-permission', () => { checkPermissions(); toast(T('Klik "Izinkan" agar lagu dari folder bisa diputar.')); });
+  P.addEventListener('radio-error', (e) => { const s = e.detail; toast(`${s ? s.name + ': ' : ''}${T('siaran tidak dapat diputar. Mungkin stasiun sedang offline, alamatnya bukan stream audio, atau hanya tersedia lewat http. Coba stasiun lain di Radio → Jelajahi.')}`, 6500); if (A.route === 'radio') V.paintStations(); });
   P.addEventListener('played', () => { if (A.route === 'recent' || A.route === 'home') softRefresh(); });
-  A.engine.addEventListener('device-lost', () => { toast('Perangkat audio terputus — beralih ke keluaran default.', 4500); A.save(); });
-  A.engine.addEventListener('play-error', (e) => { if (e.detail?.name === 'NotAllowedError') toast('Ketuk tombol putar untuk memulai.'); });
+  A.engine.addEventListener('device-lost', () => { toast(T('Perangkat audio terputus — beralih ke keluaran default.'), 4500); A.save(); });
+  A.engine.addEventListener('play-error', (e) => { if (e.detail?.name === 'NotAllowedError') toast(T('Ketuk tombol putar untuk memulai.')); });
   A.engine.addEventListener('state', () => { if (!$('#np').hidden && npTab === 'details') renderNpPanel(); });
   library.addEventListener('change', () => { softRefresh(); buildSidePlaylists(); });
   library.addEventListener('track', (e) => { if (P.track && e.detail.id === P.track.id) { P.track = e.detail; updateBar(); } });
@@ -493,7 +497,7 @@ async function boot() {
 
   // instalasi
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); A.installPrompt = e; updateInstallBtn(); });
-  window.addEventListener('appinstalled', () => { A.installed = true; A.installPrompt = null; updateInstallBtn(); toast('Queen Aurora terpasang'); });
+  window.addEventListener('appinstalled', () => { A.installed = true; A.installPrompt = null; updateInstallBtn(); toast(T('Queen Aurora terpasang')); });
   updateInstallBtn();
 
   // buka file audio dari Finder/Explorer ("Buka dengan Queen Aurora")
@@ -518,5 +522,5 @@ async function boot() {
 
 boot().catch((e) => {
   console.error(e);
-  document.getElementById('view').innerHTML = `<div class="empty"><b>Queen Aurora tidak dapat dimulai</b>${esc(e.message || e)}<br><br>Pastikan aplikasi dibuka melalui alamat https, bukan dari file lokal.</div>`;
+  document.getElementById('view').innerHTML = `<div class="empty"><b>${T('Queen Aurora tidak dapat dimulai')}</b>${esc(e.message || e)}<br><br>${T('Pastikan aplikasi dibuka melalui alamat https, bukan dari file lokal.')}</div>`;
 });
