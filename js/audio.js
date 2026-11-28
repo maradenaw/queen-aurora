@@ -2,6 +2,7 @@
 // Jalur "langsung"  : elemen audio → macOS/Windows/Android/iOS (tanpa pemrosesan aplikasi).
 // Jalur "Web Audio" : elemen → preamp → normalisasi → EQ 10 band → balance → pelindung clipping → volume → keluaran.
 // Radio selalu memakai jalur langsung (data audio siaran dari server lain tidak bisa diproses aplikasi web).
+import { t as T } from './i18n.js';
 
 export const EQ_FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 export const EQ_PRESETS = {
@@ -287,23 +288,23 @@ export class AudioEngine extends EventTarget {
   processingReport(track) {
     const st = this.state(), out = this.outputInfo(), lines = [];
     if (this.sourceKind === 'radio') {
-      lines.push('Radio: diputar langsung oleh sistem. EQ & spektrum tidak tersedia untuk siaran dari server lain.');
+      lines.push(T('Radio: diputar langsung oleh sistem. EQ & spektrum tidak tersedia untuk siaran dari server lain.'));
       return lines;
     }
-    if (!st.graph) lines.push('Jalur langsung: audio diteruskan ke sistem tanpa pemrosesan aplikasi.');
-    else if (st.minimal) lines.push('Jalur minimal: hanya pengaturan volume (Web Audio, 32-bit float).');
+    if (!st.graph) lines.push(T('Jalur langsung: audio diteruskan ke sistem tanpa pemrosesan aplikasi.'));
+    else if (st.minimal) lines.push(T('Jalur minimal: hanya pengaturan volume (Web Audio, 32-bit float).'));
     else {
       const p = [];
-      if (st.eqActive) p.push('EQ 10 band'); if (st.preampActive) p.push('preamp'); if (st.rgActive) p.push(`normalisasi ReplayGain ${this.currentGain > 0 ? '+' : ''}${this.currentGain.toFixed(1)} dB`);
-      if (st.balanceActive) p.push('balance'); if (st.limiterActive) p.push('pelindung clipping');
-      lines.push('Web Audio (32-bit float)' + (p.length ? ': ' + p.join(', ') : ': tanpa efek aktif'));
+      if (st.eqActive) p.push(T('EQ 10 band')); if (st.preampActive) p.push('preamp'); if (st.rgActive) p.push(T('normalisasi ReplayGain {x} dB', { x: (this.currentGain > 0 ? '+' : '') + this.currentGain.toFixed(1) }));
+      if (st.balanceActive) p.push('balance'); if (st.limiterActive) p.push(T('pelindung clipping'));
+      lines.push('Web Audio (32-bit float)' + (p.length ? ': ' + p.join(', ') : ': ' + T('tanpa efek aktif')));
     }
-    if (this.s.normalize && st.graph && !st.rgActive && !st.minimal) lines.push('Normalisasi: lagu ini tidak memiliki tag ReplayGain, jadi volumenya tidak diubah.');
+    if (this.s.normalize && st.graph && !st.rgActive && !st.minimal) lines.push(T('Normalisasi: lagu ini tidak memiliki tag ReplayGain, jadi volumenya tidak diubah.'));
     const sr = track?.tech?.sampleRate;
     if (st.graph && out.sampleRate && sr) {
-      lines.push(sr === out.sampleRate ? `Tanpa resampling di aplikasi (${fmtRate(sr)}).` : `Resampling ${fmtRate(sr)} → ${fmtRate(out.sampleRate)} (mengikuti keluaran sistem).`);
-    } else if (!st.graph && sr) lines.push(`Sumber ${fmtRate(sr)}; konversi ke perangkat keluaran ditangani sistem operasi.`);
-    lines.push('Bit-perfect/akses eksklusif DAC: tidak tersedia di aplikasi web; suara selalu melewati mixer sistem.');
+      lines.push(sr === out.sampleRate ? T('Tanpa resampling di aplikasi ({x}).', { x: fmtRate(sr) }) : T('Resampling {a} → {b} (mengikuti keluaran sistem).', { a: fmtRate(sr), b: fmtRate(out.sampleRate) }));
+    } else if (!st.graph && sr) lines.push(T('Sumber {x}; konversi ke perangkat keluaran ditangani sistem operasi.', { x: fmtRate(sr) }));
+    lines.push(T('Bit-perfect/akses eksklusif DAC: tidak tersedia di aplikasi web; suara selalu melewati mixer sistem.'));
     return lines;
   }
 
