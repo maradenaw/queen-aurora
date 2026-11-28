@@ -14,7 +14,7 @@ async function api(path) {
       return await r.json();
     } catch (e) { lastErr = e; }
   }
-  throw lastErr || new Error('Direktori radio tidak dapat dihubungi');
+  throw lastErr || new Error('radio directory unreachable');
 }
 
 /** Ubah alamat http ke https (aplikasi aman tidak boleh memutar siaran http). */
