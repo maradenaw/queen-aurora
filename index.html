@@ -99,7 +99,8 @@
       </div>
       <div class="np-vis"><canvas id="npCanvas"></canvas><div class="vis-note" id="npVisNote"></div></div>
     </div>
-    <div class="np-right">
+    <div class="np-right" id="npRight">
+      <div class="np-sheet-head"><span class="grab" id="npGrab"></span><button class="icon-btn" id="npPanelClose" aria-label="Tutup panel"></button></div>
       <div class="seg" id="npTabs" role="tablist">
         <button data-tab="lyrics" class="on">Lirik</button><button data-tab="queue">Antrean</button><button data-tab="details">Detail</button>
       </div>
@@ -107,6 +108,8 @@
     </div>
   </div>
   <footer class="np-foot">
+    <button class="btn ghost mob" id="npLyr"></button>
+    <button class="btn ghost mob" id="npQue"></button>
     <button class="btn ghost" id="npEQ"></button>
     <button class="btn ghost" id="npVis"></button>
     <button class="btn ghost" id="npImm"></button>
