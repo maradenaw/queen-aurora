@@ -5,6 +5,7 @@ import { playlists, SMART } from './playlists.js';
 import { techLabel, isHiRes, canPlay, formatName } from './metadata.js';
 import { db, kv, uid, storageEstimate } from './db.js';
 import * as RD from './radiodir.js';
+import * as U from './updates.js';
 import { PROFILES, EQ_PRESETS, EQ_FREQS, env, fmtRate } from './audio.js';
 
 let vlist = null;
@@ -618,7 +619,9 @@ export async function renderSettings() {
     <div class="set-row"><div class="lbl"><b>Instal Queen Aurora</b><small>${A.installed ? 'Aplikasi sudah terpasang di perangkat ini.' : env.iOS ? 'Di iPhone/iPad: buka di Safari → tombol Bagikan → "Tambah ke Layar Utama".' : 'Pasang sebagai aplikasi agar terbuka di jendela sendiri tanpa browser.'}</small></div>${A.installPrompt ? `<button class="btn sm primary" data-act="install">${icon('install')}Instal</button>` : ''}</div>
     <div class="set-row"><div class="lbl"><b>Tombol pintas keyboard</b></div><button class="btn sm" data-act="shortcuts">Lihat</button></div>
     <div class="set-row"><div class="lbl"><b>Kemampuan perangkat ini</b><small>${[caps.folderAccess ? 'akses folder ✓' : 'impor lagu', cap.deviceSelect ? 'pilih keluaran ✓' : null, 'documentPictureInPicture' in window ? 'mini player mengambang ✓' : 'mini player di jendela', env.iOS ? 'iOS' : env.android ? 'Android' : 'desktop'].filter(Boolean).join(' · ')}</small></div></div>
-    <div class="set-row"><div class="lbl"><b>Versi</b><small>Queen Aurora ${A.version}</small></div></div></div>
+    <div class="set-row"><div class="lbl"><b>Versi</b><small>Queen Aurora ${A.version}</small></div><button class="btn sm" id="chkUpd">${icon('refresh')}Periksa pembaruan</button></div>
+    <div class="set-row"><div class="lbl"><b>Riwayat pembaruan</b><small>Semua perubahan dari versi ke versi</small></div><button class="btn sm" id="histUpd">Lihat</button></div>
+    <div class="set-row"><div class="lbl"><b>Notifikasi pembaruan</b><small id="notifTxt">Memeriksa…</small></div><label class="switch"><input type="checkbox" id="notifOn" ${U.notifSupported() ? '' : 'disabled'}><i></i></label></div></div>
   </div>`;
   bindActs();
   const save = () => A.save();
@@ -638,6 +641,11 @@ export async function renderSettings() {
   const outSel = $('#output'); if (outSel) outSel.onchange = async () => { const ok = await e.setOutput(outSel.value); save(); toast(ok ? 'Keluaran audio diganti' : 'Perangkat tidak dapat dipilih'); };
   const un = $('#unlock'); if (un) un.onclick = async () => { try { await e.unlockDeviceNames(); renderSettings(); } catch (err) { toast('Izin tidak diberikan — nama perangkat tetap tersembunyi.'); } };
   $('#sleep').onclick = (ev) => { const b = ev.target.closest('button[data-v]'); if (!b) return; A.player.setSleep(b.dataset.v === 'end' ? 'end' : +b.dataset.v); $('#sleepLbl').textContent = sleepText(); };
+  $('#chkUpd').onclick = () => U.checkNow();
+  $('#histUpd').onclick = () => U.historySheet();
+  const paintNotif = async () => { const st = await U.notifStatus(); if (!$('#notifOn')) return; $('#notifOn').checked = st.on; $('#notifTxt').textContent = st.text; };
+  paintNotif();
+  $('#notifOn').onchange = async (ev) => { if (ev.target.checked) { const r = await U.enableNotifications(); toast(r.message, 5000); } else { await U.disableNotifications(); toast('Notifikasi pembaruan dimatikan.'); } paintNotif(); };
   const updateReport = () => { const r = $('#report'); if (r) r.innerHTML = `<b style="color:var(--text)">Pemrosesan saat ini</b><ul>${e.processingReport(A.player.track).map(l => `<li>${esc(l)}</li>`).join('')}</ul>`; };
   updateReport();
 }
