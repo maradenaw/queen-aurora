@@ -1,6 +1,6 @@
 // Queen Aurora — service worker: aplikasi tetap terbuka cepat dan bisa dipakai tanpa internet.
 // Musik tidak pernah melewati atau disimpan oleh service worker.
-const VERSION = 'qa-1.0.0';
+const VERSION = 'qa-1.0.1';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/ui.js', './js/views.js', './js/db.js', './js/library.js', './js/metadata.js',
