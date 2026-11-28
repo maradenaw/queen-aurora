@@ -97,7 +97,9 @@ export class Player extends EventTarget {
   }
 
   toggle() {
-    if (this.mode === 'radio') { this.playing ? this.engine.pause() : this.engine.play(); return; }
+    // radio dijeda = siaran disambung lagi ke siaran langsung saat diputar
+    if (this.mode === 'radio') { if (this.playing) this.engine.pause(); else if (this.station) this.playStation(this.station); return; }
+    if (!this.track && this.queue.currentId) { this.resumeLocal(); return; }
     if (!this.track) { const all = library.list().filter(t => !t.broken && !t.missing); if (all.length) this.playTracks(all.map(t => t.id)); return; }
     if (this.playing) this.engine.pause();
     else if (!this.engine.el.src) this.loadCurrent(true, this.resumeAt || 0);
@@ -164,9 +166,23 @@ export class Player extends EventTarget {
 
   // ---------------------------------------------------------------- radio
   playStation(st) {
-    this.mode = 'radio'; this.station = st; this.track = null;
+    // lagu lokal hanya dijeda: posisi diingat agar bisa dilanjutkan
+    if (this.mode === 'local' && this.track) this.parked = { id: this.track.id, t: this.engine.currentTime || 0 };
+    this.mode = 'radio'; this.station = st; this.lastStation = st; this.track = null;
     this.engine.playRadio(String(st.url || '').replace(/^http:\/\//i, 'https://'));
     this.emit('track', null); this.emit('status'); this.syncMediaSession();
+  }
+  /** Kembali ke lagu lokal yang dijeda (melanjutkan dari posisi terakhir). */
+  async resumeLocal(autoplay = true) {
+    const id = this.queue.currentId; const t = id && library.get(id);
+    if (!t) { if (autoplay) this.toggle(); return; }
+    if (this.mode === 'radio') { this.engine.stopRadio(); this.engine.sourceKind = 'local'; this.mode = 'local'; this.station = null; }
+    const pk = this.parked && this.parked.id === id ? this.parked.t : (this.track && this.track.id === id ? null : this.resumeAt || 0);
+    const same = this.urls.has(id) && this.engine.el.src === this.urls.get(id);
+    this.track = t; this.emit('track', t); this.emit('status');
+    if (same) { if (pk != null && Math.abs((this.engine.currentTime || 0) - pk) > 1) this.engine.currentTime = pk; if (autoplay) this.engine.play(); }
+    else await this.loadCurrent(autoplay, pk || 0);
+    this.parked = null; this.syncMediaSession();
   }
   stopRadio() { this.engine.stopRadio(); this.engine.sourceKind = 'local'; this.mode = 'local'; this.station = null; this.emit('status'); this.emit('track', null); if (this.queue.currentId) this.loadCurrent(false); }
 
