@@ -460,7 +460,7 @@ const stMeta = (s) => [RD.flag(s.country), s.country, s.codec, s.bitrate ? s.bit
 function stRow(s, { saved = false, inLib = false } = {}) {
   const cur = A.player.station && (A.player.station.id === s.id || A.player.station.url === s.url);
   const live = cur && A.player.playing;
-  return `<div class="st-row ${cur ? 'on' : ''}" data-st="${esc(s.id)}">
+  return `<div class="st-row ${cur ? 'on' : ''}" data-st="${esc(s.id)}" data-url="${esc(s.url)}">
     <span class="st-art art" ${s.art ? `style="background-image:url('${esc(s.art)}')"` : ''}>${s.art ? '' : icon('radio')}</span>
     <span class="st-text"><b>${esc(s.name)}</b><small>${live ? '<i class="live">● LIVE</i> ' : ''}${esc(stMeta(s) || s.url.replace(/^https?:\/\//, ''))}</small></span>
     <button class="icon-btn ${cur ? 'on' : ''}" data-play aria-label="${cur ? 'Hentikan' : 'Putar'}">${icon(cur ? 'stop' : 'play')}</button>
@@ -498,7 +498,7 @@ export async function renderRadio() {
   const playOrStop = (s) => {
     const cur = A.player.station && (A.player.station.id === s.id || A.player.station.url === s.url);
     if (cur) { A.player.stopRadio(); } else { A.player.playStation(s); RD.click(s.rbId); toast(`Menyambungkan ke ${s.name}…`); }
-    setTimeout(() => A.route === 'radio' && renderRadio(), 300);
+    paintStations();
   };
   $('#myStations').onclick = async (e) => {
     const row = e.target.closest('[data-st]'); if (!row) return;
@@ -514,6 +514,16 @@ export async function renderRadio() {
     playOrStop(s);
   };
   loadTab();
+}
+/** Perbarui tanda LIVE/tombol putar tanpa memuat ulang halaman radio. */
+export function paintStations() {
+  const st = A.player.station, playing = A.player.playing;
+  $$('#view .st-row').forEach(r => {
+    const cur = !!st && (st.id === r.dataset.st || st.url === r.dataset.url);
+    r.classList.toggle('on', cur);
+    const b = r.querySelector('[data-play]'); if (b) { b.classList.toggle('on', cur); b.innerHTML = icon(cur ? 'stop' : 'play'); }
+    const sm = r.querySelector('.st-text small'); if (sm) { const lv = sm.querySelector('.live'); if (cur && playing && !lv) sm.insertAdjacentHTML('afterbegin', '<i class="live">● LIVE</i> '); if ((!cur || !playing) && lv) { lv.nextSibling && lv.nextSibling.nodeType === 3 && lv.nextSibling.textContent.startsWith(' ') && (lv.nextSibling.textContent = lv.nextSibling.textContent.slice(1)); lv.remove(); } }
+  });
 }
 function stationForm(s = null) {
   const sh = sheet(`<form id="stf" style="display:grid;gap:10px">
