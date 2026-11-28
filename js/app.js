@@ -10,7 +10,7 @@ import { techLabel, isHiRes, formatName } from './metadata.js';
 import * as V from './views.js';
 import * as U from './updates.js';
 
-A.version = '1.3.0';
+A.version = '1.3.1';
 const DEFAULTS = {
   theme: 'dark', profile: 'adaptive', minimalPath: true, volume: 0.8, muted: false,
   eqEnabled: false, eq: [...EQ_PRESETS.Flat], preamp: 0, eqPreset: 'Flat', eqCustom: {}, clipGuard: true,
@@ -256,7 +256,14 @@ function openNP(tab) {
   renderNpPanel(); A.vis[0].start(); A.vis[0].resize();
   history.pushState({ np: 1 }, '');
 }
-function closeNP() { if ($('#np').hidden) return; $('#np').hidden = true; A.vis[0].stop(); }
+function closeNP() { if ($('#np').hidden) return; npPanel(false); $('#np').hidden = true; A.vis[0].stop(); }
+const isPhone = () => matchMedia('(max-width: 820px)').matches;
+/** HP: lirik/antrean/detail tampil di panel yang meluncur dari bawah, layar utama tidak bisa digeser. */
+function npPanel(open, tab) {
+  if (tab) { npTab = tab; $$('#npTabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === npTab)); }
+  $('#np').classList.toggle('panel-open', !!open);
+  if (open) renderNpPanel();
+}
 function renderNpPanel() {
   const panel = $('#npPanel'); const p = A.player;
   if (npTab === 'queue') { panel.innerHTML = queueHTML(); bindQueue(panel, renderNpPanel); return; }
@@ -289,12 +296,25 @@ function bindNP() {
   $('#npClose').innerHTML = icon('down'); $('#npClose').onclick = () => history.back();
   $('#npMore').innerHTML = icon('more');
   $('#npMore').onclick = (ev) => { const t = A.player.track; if (t) V.trackMenu(ev.currentTarget, t, [], 0); };
+  $('#npLyr').innerHTML = icon('lyrics') + '<span>Lirik</span>'; $('#npLyr').onclick = () => npPanel(true, 'lyrics');
+  $('#npQue').innerHTML = icon('queue') + '<span>Antrean</span>'; $('#npQue').onclick = () => npPanel(true, 'queue');
+  $('#npPanelClose').innerHTML = icon('down'); $('#npPanelClose').onclick = () => npPanel(false);
+  // tarik ke bawah untuk menutup panel
+  { let y0 = null; const head = $('#npRight .np-sheet-head');
+    head.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; y0 = e.clientY; head.setPointerCapture(e.pointerId); });
+    head.addEventListener('pointermove', (e) => { if (y0 == null) return; const dy = Math.max(0, e.clientY - y0); $('#npRight').style.transform = `translateY(${dy}px)`; });
+    const end = (e) => { if (y0 == null) return; const dy = e.clientY - y0; y0 = null; $('#npRight').style.transform = ''; if (dy > 70) npPanel(false); };
+    head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end); }
   $('#npTabs').onclick = (ev) => { const b = ev.target.closest('[data-tab]'); if (!b) return; npTab = b.dataset.tab; $$('#npTabs button').forEach(x => x.classList.toggle('on', x === b)); renderNpPanel(); };
-  $('#npEQ').innerHTML = icon('eq') + 'Equalizer'; $('#npEQ').onclick = () => V.eqSheet();
-  $('#npVis').innerHTML = icon('visual') + 'Visual'; $('#npVis').onclick = (ev) => visMenu(ev.currentTarget);
-  $('#npImm').innerHTML = icon('expand') + 'Immersive'; $('#npImm').onclick = openImm;
-  $('#npSleep').innerHTML = icon('timer') + 'Timer tidur'; $('#npSleep').onclick = (ev) => menu(ev.currentTarget, [['Mati', 0], ['15 menit', 15], ['30 menit', 30], ['45 menit', 45], ['60 menit', 60], ['Akhir lagu ini', 'end']].map(([n, v]) => ({ label: n, icon: 'timer', action: () => { A.player.setSleep(v); toast(v ? 'Timer tidur: ' + V.sleepText() : 'Timer tidur mati'); } })));
-  window.addEventListener('popstate', () => { if (!$('#imm').hidden) closeImm(); else if (!$('#np').hidden) closeNP(); });
+  $('#npEQ').innerHTML = icon('eq') + '<span>Equalizer</span>'; $('#npEQ').onclick = () => V.eqSheet();
+  $('#npVis').innerHTML = icon('visual') + '<span>Visual</span>'; $('#npVis').onclick = (ev) => visMenu(ev.currentTarget);
+  $('#npImm').innerHTML = icon('expand') + '<span>Immersive</span>'; $('#npImm').onclick = openImm;
+  $('#npSleep').innerHTML = icon('timer') + '<span>Timer</span>'; $('#npSleep').onclick = (ev) => menu(ev.currentTarget, [['Mati', 0], ['15 menit', 15], ['30 menit', 30], ['45 menit', 45], ['60 menit', 60], ['Akhir lagu ini', 'end']].map(([n, v]) => ({ label: n, icon: 'timer', action: () => { A.player.setSleep(v); toast(v ? 'Timer tidur: ' + V.sleepText() : 'Timer tidur mati'); } })));
+  window.addEventListener('popstate', () => {
+    if (!$('#imm').hidden) closeImm();
+    else if (!$('#np').hidden && $('#np').classList.contains('panel-open')) { npPanel(false); history.pushState({ np: 1 }, ''); } // tombol kembali HP menutup panel dulu
+    else if (!$('#np').hidden) closeNP();
+  });
   A.vis[0].onStatus = (n) => ($('#npVisNote').textContent = n);
 }
 function visMenu(anchor) {
