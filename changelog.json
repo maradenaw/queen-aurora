@@ -2,6 +2,24 @@
   "app": "Queen Aurora Music Player",
   "releases": [
     {
+      "version": "1.5.0",
+      "date": "2026-11-28",
+      "title": "Papan kampanye di setiap halaman",
+      "items": [
+        "Banner baru di Beranda, Pustaka, Cari, Radio, dan Setelan, bergantian otomatis dan bisa digeser",
+        "Setiap banner berisi kenalan fitur Queen Aurora, lengkap dengan tombol langsung ke fiturnya",
+        "Ringkasan jumlah lagu, album, dan artis kini ada di halaman Pustaka"
+      ],
+      "en": {
+        "title": "A campaign board on every page",
+        "items": [
+          "New banners on Home, Library, Search, Radio, and Settings that rotate automatically and can be swiped",
+          "Each banner introduces a Queen Aurora feature, with a button that takes you straight to it",
+          "The song, album, and artist summary now lives on the Library page"
+        ]
+      }
+    },
+    {
       "version": "1.4.0",
       "date": "2026-11-28",
       "title": "Dua bahasa: Indonesia dan Inggris",
