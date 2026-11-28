@@ -1,11 +1,11 @@
 // Queen Aurora — service worker: aplikasi tetap terbuka cepat dan bisa dipakai tanpa internet.
 // Musik tidak pernah melewati atau disimpan oleh service worker.
-const VERSION = 'qa-1.3.2';
-const APP_VERSION = '1.3.2';
+const VERSION = 'qa-1.4.0';
+const APP_VERSION = '1.4.0';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/ui.js', './js/views.js', './js/db.js', './js/library.js', './js/metadata.js',
-  './js/queue.js', './js/player.js', './js/playlists.js', './js/audio.js', './js/visualizer.js', './js/radiodir.js', './js/updates.js',
+  './js/queue.js', './js/player.js', './js/playlists.js', './js/audio.js', './js/visualizer.js', './js/radiodir.js', './js/i18n.js', './js/lang-en.js', './js/updates.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-64.png',
 ];
 self.addEventListener('install', (e) => {
@@ -43,8 +43,10 @@ async function checkForUpdate() {
   const meta = await caches.open('qa-meta'); const seen = await meta.match('notified');
   if (seen && (await seen.text()) === latest.version) return;
   if (self.Notification && Notification.permission !== 'granted') return;
-  await self.registration.showNotification(`Queen Aurora ${latest.version} tersedia`, {
-    body: `${latest.title ? latest.title + ': ' : ''}${(latest.items || []).slice(0, 3).join(' · ')}`,
+  const langHit = await meta.match('lang'); const en = langHit && (await langHit.text()) === 'en';
+  const x = en && latest.en ? latest.en : latest;
+  await self.registration.showNotification(en ? `Queen Aurora ${latest.version} is available` : `Queen Aurora ${latest.version} tersedia`, {
+    body: `${x.title ? x.title + ': ' : ''}${(x.items || []).slice(0, 3).join(' · ')}`,
     icon: './icons/icon-192.png', badge: './icons/favicon-64.png', tag: 'qa-update', data: { url: './?update=1' },
   });
   await meta.put('notified', new Response(latest.version));
