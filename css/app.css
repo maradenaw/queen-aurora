@@ -522,3 +522,34 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
 .sx-note{margin:0}
 @media (max-width:820px){ .sx-head{gap:8px;padding:6px 6px 6px 8px} .sx-head .icon-btn{width:36px;height:36px} .sx-form .btn{padding:0 12px} }
 @media (max-width:380px){ #sxPaste{display:none} }
+/* ---------------------------------------------------------------- 1.7.0: lima menu, Beranda gabungan, pemutar streaming tetap */
+.sidebar>.search,.sidebar .side-sec,.sidebar #sidePlaylists{display:none}
+.sidebar #nav{flex:1}
+.home-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.home-head .greet{margin:0}
+.home-sum{color:var(--muted);font-size:13px}
+.home-acts{margin-bottom:14px}
+.home-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 6px}
+.home-tile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;border-radius:14px;background:var(--panel);border:1px solid var(--line);text-align:left;min-width:0}
+.home-tile:hover{border-color:var(--line2);background:var(--panel2)}
+.home-tile .pi{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--purple-soft);color:var(--gold)}
+.home-tile .pi .ic{width:20px;height:20px}
+.home-tile b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.home-tile small{color:var(--muted);font-size:12px}
+@media (max-width:820px){
+  .home-tiles{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  .home-tile{align-items:center;text-align:center;padding:10px 4px;gap:4px;border-radius:12px}
+  .home-tile .pi{width:32px;height:32px}
+  .home-tile b{font-size:11.5px}
+  .home-tile small{font-size:11px}
+}
+.scroll{position:relative}
+.sx-host{position:absolute;z-index:3;border-radius:12px;overflow:hidden;background:#000}
+.sx-host.off{left:-10000px!important;top:0!important;width:640px!important;height:360px!important;pointer-events:none;opacity:0}
+.sx-host-in,.sx-host-in>iframe,.sx-host iframe{display:block;width:100%!important;height:100%!important;border:0}
+.sx-slot{width:100%;max-height:62vh;border-radius:12px;background:var(--panel2)}
+.sx-art{position:relative}
+.sx-eq{display:none;position:absolute;inset:0;border-radius:inherit;background:rgba(0,0,0,.55);color:var(--gold);place-items:center}
+.sx-eq .ic{width:22px;height:22px}
+.sx-item.live .sx-eq{display:grid}
+.home-tiles + .board{margin:16px 0 4px}
