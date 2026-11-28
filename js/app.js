@@ -9,7 +9,7 @@ import { Visualizer, paletteFromUrl } from './visualizer.js';
 import { techLabel, isHiRes, formatName } from './metadata.js';
 import * as V from './views.js';
 
-A.version = '1.0.2';
+A.version = '1.1.0';
 const DEFAULTS = {
   theme: 'dark', profile: 'adaptive', minimalPath: true, volume: 0.8, muted: false,
   eqEnabled: false, eq: [...EQ_PRESETS.Flat], preamp: 0, eqPreset: 'Flat', eqCustom: {}, clipGuard: true,
@@ -27,6 +27,7 @@ const TABS = [['home', 'home', 'Beranda'], ['library', 'library', 'Pustaka'], ['
 A.route = 'home'; const stack = [];
 
 A.go = (route, { push = true } = {}) => {
+  V.exitSelect();
   if (push && route !== A.route) { stack.push(A.route); if (stack.length > 30) stack.shift(); }
   A.route = route; render(); $('#scroll').scrollTop = 0;
 };
@@ -352,6 +353,10 @@ async function miniUpdate(full = false) {
 // ---------------------------------------------------------------- pintasan keyboard
 function bindKeys() {
   document.addEventListener('keydown', (ev) => {
+    if (V.isSelecting() && !ev.target.closest('input:not([type=range]),textarea,select') && !$('#sheet').classList.contains('open')) {
+      if (ev.key === 'Escape') { ev.preventDefault(); V.exitSelect(); return; }
+      if ((ev.metaKey || ev.ctrlKey) && /^a$/i.test(ev.key)) { ev.preventDefault(); V.selectAll(true); return; }
+    }
     if (ev.target.closest('input:not([type=range]),textarea,select,[contenteditable]') || ev.metaKey || ev.ctrlKey || ev.altKey) {
       if (ev.key === 'Escape' && ev.target.id === 'search') { ev.target.value = ''; A.searchQ = ''; A.applySearch && A.applySearch(); ev.target.blur(); }
       return;
