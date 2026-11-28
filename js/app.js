@@ -15,7 +15,7 @@ import { PROVIDERS as SXP } from './streaming.js';
 const SX_NAME = (k) => SXP[k]?.name || k;
 import { t as T, translateStatic, LANG } from './i18n.js';
 
-A.version = '1.7.0';
+A.version = '1.7.1';
 const DEFAULTS = {
   theme: 'dark', profile: 'adaptive', minimalPath: true, volume: 0.8, muted: false,
   eqEnabled: false, eq: [...EQ_PRESETS.Flat], preamp: 0, eqPreset: 'Flat', eqCustom: {}, clipGuard: true,
@@ -72,7 +72,8 @@ let refreshT; const softRefresh = () => { clearTimeout(refreshT); refreshT = set
 function mobileSearch() {
   const box = document.createElement('label'); box.className = 'search'; box.style.marginBottom = '10px';
   box.innerHTML = `${icon('search')}<input type="search" placeholder="${T('Cari lagu, album, artis')}" value="${esc(A.searchQ || '')}" autocomplete="off">`;
-  $('#view').prepend(box);
+  // kolom cari diletakkan di bawah banner (banner selalu paling atas)
+  const bd = $('#view > .board'); if (bd) bd.after(box); else $('#view').prepend(box);
   const inp = box.querySelector('input'); inp.oninput = () => { A.searchQ = inp.value; $('#search').value = inp.value; A.applySearch && A.applySearch(); };
   if (!A.searchQ) setTimeout(() => inp.focus(), 50);
 }
