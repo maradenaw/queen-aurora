@@ -1,11 +1,11 @@
 // Queen Aurora — service worker: aplikasi tetap terbuka cepat dan bisa dipakai tanpa internet.
 // Musik tidak pernah melewati atau disimpan oleh service worker.
-const VERSION = 'qa-1.4.0';
-const APP_VERSION = '1.4.0';
+const VERSION = 'qa-1.5.0';
+const APP_VERSION = '1.5.0';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/ui.js', './js/views.js', './js/db.js', './js/library.js', './js/metadata.js',
-  './js/queue.js', './js/player.js', './js/playlists.js', './js/audio.js', './js/visualizer.js', './js/radiodir.js', './js/i18n.js', './js/lang-en.js', './js/updates.js',
+  './js/queue.js', './js/player.js', './js/playlists.js', './js/audio.js', './js/visualizer.js', './js/radiodir.js', './js/i18n.js', './js/lang-en.js', './js/board.js', './campaigns.json', './js/updates.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-64.png',
 ];
 self.addEventListener('install', (e) => {
@@ -20,7 +20,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || url.origin !== location.origin) return; // radio & sumber luar: langsung ke jaringan
   if (req.headers.has('range')) return;
   // catatan perubahan selalu diambil terbaru dari jaringan
-  if (url.pathname.endsWith('/changelog.json')) { e.respondWith(fetch(req, { cache: 'no-store' }).catch(() => caches.match(req, { ignoreSearch: true }))); return; }
+  if (url.pathname.endsWith('/changelog.json') || url.pathname.endsWith('/campaigns.json')) { e.respondWith(fetch(req, { cache: 'no-store' }).catch(() => caches.match(req, { ignoreSearch: true }))); return; }
   // halaman: jaringan dulu (agar pembaruan cepat), cadangan dari cache bila offline
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then((r) => { const copy = r.clone(); caches.open(VERSION).then((c) => c.put('./index.html', copy)); return r; }).catch(() => caches.match('./index.html')));
