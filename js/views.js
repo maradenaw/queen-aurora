@@ -21,9 +21,10 @@ export function trackRow(t, i) {
   const cur = A.player.track && A.player.track.id === t.id;
   const bad = t.broken || t.missing || t.ghost;
   const note = t.ghost ? 'tidak ada di pustaka' : t.missing ? 'file hilang/dipindah' : t.broken ? 'tidak dapat dibaca' : (t.tech?.codec === 'ALAC' && !canPlay(t.tech)) ? 'ALAC: putar di Safari/iPhone' : '';
-  return `<div class="trow ${cur ? 'playing' : ''} ${bad ? 'bad' : ''}" data-id="${esc(t.id)}" data-i="${i}">
+  const on = SEL.on && SEL.ids.has(t.id);
+  return `<div class="trow ${cur ? 'playing' : ''} ${bad ? 'bad' : ''} ${on ? 'sel' : ''}" data-id="${esc(t.id)}" data-i="${i}">
     <div class="num">${cur && A.player.playing ? icon('visual') : i + 1}</div>
-    <div class="t-main">${artBox(t.ghost ? null : t)}<div class="t-text"><div class="t-title"><span>${esc(t.title)}</span>${isHiRes(t.tech) ? '<i class="hires">HI-RES</i>' : ''}${t.favorite ? `<span class="gold" aria-label="favorit">${icon('heart', 'sm-ic')}</span>` : ''}</div>
+    <div class="t-main"><span class="chk" aria-hidden="true">${on ? icon('check') : ''}</span>${artBox(t.ghost ? null : t)}<div class="t-text"><div class="t-title"><span>${esc(t.title)}</span>${isHiRes(t.tech) ? '<i class="hires">HI-RES</i>' : ''}${t.favorite ? `<span class="gold" aria-label="favorit">${icon('heart', 'sm-ic')}</span>` : ''}</div>
     <div class="t-sub">${esc(t.artist)}${note ? ' · <span class="gold">' + note + '</span>' : ''}</div></div></div>
     <div class="t-album">${esc(t.album)}</div>
     <div class="t-fmt">${esc(formatName(t.tech))}</div>
@@ -47,9 +48,32 @@ function trackList(container, tracks, { sortableFor = null } = {}) {
     fillArt(container);
     if (sortableFor) sortable(container.querySelector('.list-plain'), sortableFor);
   }
+  SEL.tracks = tracks;
+  // tombol "Pilih" di bagian atas daftar
+  if (!$('#selBtn')) { $('#topActions').insertAdjacentHTML('afterbegin', `<button class="btn sm" id="selBtn">${SEL.on ? icon('close') + 'Selesai' : icon('check') + 'Pilih'}</button>`); }
+  $('#selBtn').onclick = () => (SEL.on ? exitSelect() : enterSelect());
+  // tekan-tahan (HP) / klik kanan (laptop) → mode pilih
+  let lp = null, lpFired = false;
+  const fire = (row) => { lpFired = true; if (!SEL.on) enterSelect(row.dataset.id); else toggleSel(row.dataset.id); };
+  container.onpointerdown = (e) => {
+    lpFired = false;
+    if (e.button !== 0 || e.target.closest('.drag,[data-more]')) return;
+    const row = e.target.closest('.trow'); if (!row) return;
+    lp = { x: e.clientX, y: e.clientY, t: setTimeout(() => { lp = null; fire(row); }, 480) };
+  };
+  container.onpointermove = (e) => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) { clearTimeout(lp.t); lp = null; } };
+  container.onpointerup = container.onpointercancel = () => { if (lp) { clearTimeout(lp.t); lp = null; } };
+  container.oncontextmenu = (e) => {
+    const row = e.target.closest('.trow'); if (!row) return;
+    e.preventDefault();
+    if (lp) { clearTimeout(lp.t); lp = null; fire(row); return; }
+    if (!lpFired) fire(row);
+  };
   container.onclick = (e) => {
     const row = e.target.closest('.trow'); if (!row) return;
+    if (lpFired) { lpFired = false; return; }
     const id = row.dataset.id; const t = library.get(id) || tracks.find(x => x.id === id);
+    if (SEL.on) { if (!e.target.closest('.drag')) toggleSel(id, e.shiftKey); return; }
     if (e.target.closest('[data-more]')) { trackMenu(e.target.closest('[data-more]'), t, tracks, +row.dataset.i); return; }
     if (e.target.closest('.drag')) return;
     if (!t || t.ghost) return;
@@ -57,6 +81,97 @@ function trackList(container, tracks, { sortableFor = null } = {}) {
     const ids = playable(tracks).map(x => x.id);
     A.player.playId(id, ids);
   };
+  if (SEL.on) { for (const id of [...SEL.ids]) if (!tracks.some(t => t.id === id)) SEL.ids.delete(id); paintSel(); }
+}
+
+// ---------------------------------------------------------------- mode pilih (satu, beberapa, atau semua lagu)
+const SEL = { on: false, ids: new Set(), tracks: [], last: null };
+export const isSelecting = () => SEL.on;
+export function enterSelect(id) {
+  SEL.on = true; if (id) { SEL.ids.add(id); SEL.last = id; }
+  document.body.classList.add('selmode'); $('#selBtn') && ($('#selBtn').innerHTML = icon('close') + 'Selesai');
+  if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) {}
+  paintSel();
+}
+export function exitSelect() {
+  if (!SEL.on) return;
+  SEL.on = false; SEL.ids.clear(); SEL.last = null;
+  document.body.classList.remove('selmode'); $('#selbar')?.remove();
+  $('#selBtn') && ($('#selBtn').innerHTML = icon('check') + 'Pilih');
+  paintSel();
+}
+export function selectAll(on = true) { SEL.ids = on ? new Set(SEL.tracks.map(t => t.id)) : new Set(); paintSel(); }
+function toggleSel(id, range = false) {
+  if (range && SEL.last) {
+    const ids = SEL.tracks.map(t => t.id); const a = ids.indexOf(SEL.last), b = ids.indexOf(id);
+    if (a >= 0 && b >= 0) { for (let i = Math.min(a, b); i <= Math.max(a, b); i++) SEL.ids.add(ids[i]); SEL.last = id; paintSel(); return; }
+  }
+  SEL.ids.has(id) ? SEL.ids.delete(id) : SEL.ids.add(id); SEL.last = id; paintSel();
+}
+function paintSel() {
+  if (vlist) vlist.redraw();
+  $$('#view .trow[data-id]').forEach(r => { const on = SEL.on && SEL.ids.has(r.dataset.id); r.classList.toggle('sel', on); const c = r.querySelector('.chk'); if (c) c.innerHTML = on ? icon('check') : ''; });
+  renderSelBar();
+}
+const selTracks = () => SEL.tracks.filter(t => SEL.ids.has(t.id));
+function renderSelBar() {
+  if (!SEL.on) { $('#selbar')?.remove(); return; }
+  let bar = $('#selbar');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'selbar'; bar.className = 'selbar'; bar.setAttribute('role', 'toolbar'); document.body.appendChild(bar); bar.onclick = selAction; }
+  const n = SEL.ids.size, total = SEL.tracks.length, all = total > 0 && n === total;
+  const favAll = n > 0 && selTracks().every(t => t.favorite);
+  const b = (act, ic, label, cls = '') => `<button class="sel-btn ${cls}" data-sa="${act}" ${n ? '' : 'disabled'} title="${label}">${icon(ic)}<span>${label}</span></button>`;
+  bar.innerHTML = `<button class="icon-btn" data-sa="close" aria-label="Selesai memilih">${icon('close')}</button>
+    <div class="sel-info"><b>${n}</b><span> dari ${total} dipilih</span></div>
+    <button class="btn sm" data-sa="all">${all ? 'Batal semua' : 'Pilih semua'}</button>
+    <div class="sel-acts">${b('play', 'play', 'Putar')}${b('queue', 'queue', 'Antrean')}${b('playlist', 'playlist', 'Playlist')}${b('fav', favAll ? 'heart' : 'heartO', favAll ? 'Batal favorit' : 'Favorit')}${b('delete', 'trash', 'Hapus', 'danger')}${b('more', 'more', 'Lainnya')}</div>`;
+}
+async function selAction(e) {
+  const btn = e.target.closest('[data-sa]'); if (!btn) return;
+  const act = btn.dataset.sa; const list = selTracks(); const ids = list.map(t => t.id); const real = list.filter(t => !t.ghost);
+  const playIds = playable(list).map(t => t.id);
+  const inPl = A.route.startsWith('playlist:') && !A.route.startsWith('playlist:smart');
+  switch (act) {
+    case 'close': exitSelect(); break;
+    case 'all': selectAll(SEL.ids.size !== SEL.tracks.length); break;
+    case 'play': if (playIds.length) { A.player.playTracks(playIds); exitSelect(); } else toast('Tidak ada lagu yang bisa diputar'); break;
+    case 'queue': A.player.addToQueue(playIds); toast(`${playIds.length} lagu ditambahkan ke antrean`); exitSelect(); break;
+    case 'playlist': await addToPlaylist(real.map(t => t.id)); exitSelect(); break;
+    case 'fav': { const on = !real.every(t => t.favorite); for (const t of real) await library.update(t.id, { favorite: on }); toast(on ? `${real.length} lagu ditambahkan ke favorit` : `${real.length} lagu dihapus dari favorit`); paintSel(); A.refresh(); break; }
+    case 'delete':
+      if (inPl) menu(btn, [
+        { label: `Hapus ${ids.length} lagu dari playlist ini`, icon: 'playlist', action: () => removeFromPlaylist(ids) },
+        { label: `Hapus ${real.length} lagu dari pustaka…`, icon: 'trash', danger: true, action: () => deleteFromLibrary(real) },
+      ]);
+      else deleteFromLibrary(real);
+      break;
+    case 'more': menu(btn, [
+      { label: 'Putar berikutnya', icon: 'next', action: () => { A.player.playNext(playIds); toast('Akan diputar berikutnya'); exitSelect(); } },
+      { label: 'Putar acak', icon: 'shuffle', action: () => { A.player.setShuffle(true); A.player.playTracks(playIds); exitSelect(); } },
+      { label: 'Beri rating…', icon: 'star', action: () => rateSheet(real) },
+      { label: 'Ganti sampul album…', icon: 'image', action: async () => { const [f] = await pickFile('image/*'); if (f) { await library.setCustomArt(real.map(t => t.id), f); toast('Sampul diperbarui (file asli tidak diubah)'); A.refresh(); } } },
+      { label: 'Buat playlist dari pilihan…', icon: 'plus', action: async () => { const nm = await ask('Nama playlist baru', { placeholder: 'mis. Favorit Sore' }); if (nm) { await playlists.create(nm, real.map(t => t.id)); toast(`Playlist "${nm}" dibuat`); exitSelect(); } } },
+      { label: 'Ekspor pilihan sebagai M3U', icon: 'download', action: () => download('pilihan-queen-aurora.m3u8', '#EXTM3U\n' + real.map(t => `#EXTINF:${Math.round(t.duration || -1)},${t.artist} - ${t.title}\n${t.path || t.name}`).join('\n') + '\n', 'audio/x-mpegurl') },
+      '-',
+      { label: 'Balik pilihan', icon: 'refresh', action: () => { SEL.ids = new Set(SEL.tracks.filter(t => !SEL.ids.has(t.id)).map(t => t.id)); paintSel(); } },
+      { label: 'Pilih yang bermasalah', icon: 'warning', action: () => { SEL.ids = new Set(SEL.tracks.filter(t => t.broken || t.missing || t.ghost).map(t => t.id)); paintSel(); toast(`${SEL.ids.size} lagu bermasalah dipilih`); } },
+    ]); break;
+  }
+}
+async function removeFromPlaylist(ids) {
+  const id = A.route.slice(9); const p = playlists.get(id); if (!p) return;
+  const set = new Set(ids); p.trackIds = p.trackIds.filter(x => !set.has(x)); await playlists.save(p);
+  toast(`${ids.length} lagu dihapus dari playlist`); exitSelect(); A.refresh();
+}
+async function deleteFromLibrary(list) {
+  if (!list.length) return;
+  const copies = list.filter(t => t.source === 'blob'), onDisk = list.length - copies.length;
+  const freed = copies.reduce((s, t) => s + (t.size || 0), 0);
+  const msg = [copies.length ? `${copies.length} salinan lagu di aplikasi akan dihapus dan ${fmtBytes(freed)} ruang penyimpanan dibebaskan.` : '',
+    onDisk ? `${onDisk} lagu dari folder akan disembunyikan dari pustaka. File asli di komputer TIDAK dihapus dan bisa ditampilkan lagi dari menu Pustaka.` : ''].filter(Boolean).join(' ');
+  if (!(await confirmBox(`Hapus ${list.length} lagu dari pustaka?`, msg, { ok: `Hapus ${list.length} lagu`, danger: true }))) return;
+  await library.removeTracks(list.map(t => t.id));
+  toast(`${list.length} lagu dihapus dari pustaka`); exitSelect(); A.refresh();
 }
 
 export function trackMenu(anchor, t, ctxTracks, index) {
@@ -95,6 +210,12 @@ export async function addToPlaylist(ids) {
   };
 }
 function rateSheet(t) {
+  if (Array.isArray(t)) {
+    const list = t;
+    const sh = sheet(`<p class="muted">${list.length} lagu dipilih</p><div style="display:flex;gap:6px;justify-content:center;padding:10px 0">${[1, 2, 3, 4, 5].map(n => `<button class="icon-btn lg" data-r="${n}" aria-label="${n} bintang">${icon('starO')}</button>`).join('')}</div><div class="row-end"><button class="btn" data-r="0">Hapus rating</button></div>`, { title: 'Rating lagu terpilih' });
+    sh.body.onclick = async (e) => { const b = e.target.closest('[data-r]'); if (!b) return; for (const x of list) await library.update(x.id, { rating: +b.dataset.r }); sh.close(); toast(`Rating diterapkan ke ${list.length} lagu`); };
+    return;
+  }
   const s = sheet(`<div style="display:flex;gap:6px;justify-content:center;padding:10px 0">${[1, 2, 3, 4, 5].map(n => `<button class="icon-btn lg ${n <= (t.rating || 0) ? 'on' : ''}" data-r="${n}" aria-label="${n} bintang">${icon(n <= (t.rating || 0) ? 'star' : 'starO')}</button>`).join('')}</div><div class="row-end"><button class="btn" data-r="0">Hapus rating</button></div>`, { title: `Rating: ${t.title}` });
   s.body.onclick = async (e) => { const b = e.target.closest('[data-r]'); if (!b) return; await library.update(t.id, { rating: +b.dataset.r }); s.close(); toast(+b.dataset.r ? `Rating ${b.dataset.r} bintang` : 'Rating dihapus'); };
 }
@@ -289,7 +410,7 @@ export async function renderLibrary() {
     <div class="set-grid" style="max-width:none;margin-top:16px">
     <div class="set-card"><h3>${icon('folder')}Sumber musik</h3>
       <p>${caps.folderAccess ? 'Folder dibaca langsung dari komputer; file asli tidak pernah diubah atau dihapus. Pustaka dipindai ulang otomatis setiap aplikasi dibuka.' : 'Di perangkat ini, lagu diimpor (disalin) ke penyimpanan aplikasi agar tetap bisa diputar kapan saja.'}</p>
-      ${folders.map(f => `<div class="set-row"><div class="lbl"><b>${icon('folder')} ${esc(f.name)}</b><small>${all.filter(t => t.folderId === f.id).length} lagu · dipindai ${f.lastScan ? new Date(f.lastScan).toLocaleString('id-ID') : '—'}</small></div><button class="btn sm" data-rescan="${f.id}">${icon('refresh')}Pindai ulang</button><button class="icon-btn sm" data-rmfolder="${f.id}" aria-label="Lepas folder">${icon('close')}</button></div>`).join('')}
+      ${folders.map(f => `<div class="set-row"><div class="lbl"><b>${icon('folder')} ${esc(f.name)}</b><small>${all.filter(t => t.folderId === f.id).length} lagu · dipindai ${f.lastScan ? new Date(f.lastScan).toLocaleString('id-ID') : '—'}</small></div>${(f.excluded || []).length ? `<button class="btn sm" data-unhide="${f.id}" title="Tampilkan lagi lagu yang pernah dihapus dari pustaka">${f.excluded.length} tersembunyi</button>` : ''}<button class="btn sm" data-rescan="${f.id}">${icon('refresh')}Pindai ulang</button><button class="icon-btn sm" data-rmfolder="${f.id}" aria-label="Lepas folder">${icon('close')}</button></div>`).join('')}
       ${library.handleTracks().length ? `<div class="set-row"><div class="lbl"><b>Lagu ditambahkan per file</b><small>${library.handleTracks().length} lagu · Chrome meminta izin untuk setiap lagu. Pindahkan ke folder agar izin cukup sekali.</small></div><button class="btn sm primary" data-act="migrate">${icon('folder')}Pilih folder</button></div>` : ''}
       ${imported.length ? `<div class="set-row"><div class="lbl"><b>Lagu impor</b><small>${imported.length} lagu · ${fmtBytes(imported.reduce((s, t) => s + (t.size || 0), 0))} di penyimpanan aplikasi</small></div></div>` : ''}
       <div class="row-end" style="justify-content:flex-start">${caps.folderAccess ? `<button class="btn primary" data-act="folder">${icon('folder')}Tambah folder</button><button class="btn" data-act="files">${icon('file')}Tambah file</button>` : `<button class="btn primary" data-act="import">${icon('plus')}Impor lagu</button>`}${folders.length ? `<button class="btn" data-act="rescan-all">${icon('refresh')}Pindai ulang semua</button>` : ''}</div>
@@ -305,6 +426,7 @@ export async function renderLibrary() {
     </div></div>`;
   bindActs();
   view().querySelectorAll('[data-rescan]').forEach(b => b.onclick = () => A.action('rescan', b.dataset.rescan));
+  view().querySelectorAll('[data-unhide]').forEach(b => b.onclick = async () => { const f = library.folders.get(b.dataset.unhide); if (await confirmBox('Tampilkan lagi?', `${f.excluded.length} lagu yang pernah dihapus dari pustaka akan ditampilkan lagi dari folder "${f.name}".`, { ok: 'Tampilkan' })) { const n = await library.unhideFolder(f.id); toast(`${n} lagu ditampilkan lagi`); A.refresh(); } });
   view().querySelectorAll('[data-rmfolder]').forEach(b => b.onclick = async () => { const f = library.folders.get(b.dataset.rmfolder); if (await confirmBox('Lepas folder?', `Lagu dari "${f.name}" dihapus dari pustaka. File asli di komputer tetap aman.`, { ok: 'Lepas', danger: true })) { await library.removeFolder(f.id); A.refresh(); } });
   view().querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { A.go('songs'); renderSongs('Lagu', { format: b.dataset.fmt, genre: '', hires: false, fav: false }); });
   view().querySelectorAll('[data-genre]').forEach(b => b.onclick = () => { A.go('songs'); renderSongs('Lagu', { genre: b.dataset.genre, format: '', hires: false, fav: false }); });
