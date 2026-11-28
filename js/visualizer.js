@@ -1,6 +1,7 @@
 // Queen Aurora — mesin visualisasi
 // Mode: spectrum, waveform, ambient, artwork, auto, off.
 // Spektrum & gelombang membaca data audio sungguhan; bila tidak tersedia, aplikasi memberi tahu dan memakai mode Ambient.
+import { t as T } from './i18n.js';
 
 const THEMES = {
   aurora: [[143, 107, 255], [79, 125, 255], [232, 201, 135]],
@@ -46,8 +47,8 @@ export class Visualizer {
     if (m === 'off') return { mode: 'off', note: '' };
     if (m === 'auto') return { mode: an ? 'spectrum' : 'ambient', note: '' };
     if ((m === 'spectrum' || m === 'waveform') && !an) {
-      const why = this.engine.sourceKind === 'radio' ? 'siaran radio tidak memberi akses data audio' : 'profil audio saat ini memakai jalur langsung (Standard)';
-      return { mode: 'ambient', note: `Mode ${m === 'spectrum' ? 'Spektrum' : 'Gelombang'} tidak tersedia karena ${why}. Menampilkan Ambient.` };
+      const radio = this.engine.sourceKind === 'radio', spec = m === 'spectrum';
+      return { mode: 'ambient', note: T(radio ? (spec ? 'Mode Spektrum tidak tersedia karena siaran radio tidak memberi akses data audio. Menampilkan Ambient.' : 'Mode Gelombang tidak tersedia karena siaran radio tidak memberi akses data audio. Menampilkan Ambient.') : (spec ? 'Mode Spektrum tidak tersedia karena profil audio saat ini memakai jalur langsung (Standard). Menampilkan Ambient.' : 'Mode Gelombang tidak tersedia karena profil audio saat ini memakai jalur langsung (Standard). Menampilkan Ambient.')) };
     }
     if (m === 'artwork' && !this.artImg) return { mode: 'ambient', note: '' };
     return { mode: m, note: '' };
