@@ -12,7 +12,7 @@ import * as U from './updates.js';
 import { loadCampaigns } from './board.js';
 import { t as T, translateStatic, LANG } from './i18n.js';
 
-A.version = '1.5.0';
+A.version = '1.6.0';
 const DEFAULTS = {
   theme: 'dark', profile: 'adaptive', minimalPath: true, volume: 0.8, muted: false,
   eqEnabled: false, eq: [...EQ_PRESETS.Flat], preamp: 0, eqPreset: 'Flat', eqCustom: {}, clipGuard: true,
