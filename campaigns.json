@@ -1,0 +1,89 @@
+{
+  "_petunjuk": "Daftar banner kampanye. page = halaman utama banner (home, library, search, radio, settings); banner lain ikut bergantian. Iklan: tambahkan sponsor: true, image (https), url (https), from/until (tanggal). Bahasa Inggris di bagian en.",
+  "campaigns": [
+    {
+      "id": "brand",
+      "page": "home",
+      "art": "crown",
+      "when": "notInstalled",
+      "eyebrow": "QUEEN AURORA MUSIC PLAYER",
+      "title": "Your Music. Your World. Your Sound.",
+      "text": "Satu aplikasi untuk musik pribadi Anda di HP dan laptop.",
+      "cta": "Instal aplikasi",
+      "action": "install",
+      "en": {
+        "title": "Your Music. Your World. Your Sound.",
+        "text": "One app for your personal music on phone and laptop.",
+        "cta": "Install app"
+      }
+    },
+    {
+      "id": "quality",
+      "page": "library",
+      "art": "disc",
+      "eyebrow": "KUALITAS SUARA",
+      "title": "Dengar musik dalam kualitas aslinya",
+      "chips": [
+        "FLAC",
+        "ALAC",
+        "WAV",
+        "Hi-Res"
+      ],
+      "cta": "Tambah musik",
+      "action": "add-music",
+      "en": {
+        "eyebrow": "SOUND QUALITY",
+        "title": "Hear your music in its original quality",
+        "cta": "Add music"
+      }
+    },
+    {
+      "id": "search",
+      "page": "search",
+      "art": "search",
+      "eyebrow": "TIPS",
+      "title": "Temukan lagu dalam sekejap",
+      "text": "Cari judul, artis, album, genre, bahkan tahun sekaligus.",
+      "cta": "Mulai mencari",
+      "action": "go:search",
+      "en": {
+        "eyebrow": "TIP",
+        "title": "Find any song in a moment",
+        "text": "Search titles, artists, albums, genres, even years at once.",
+        "cta": "Start searching"
+      }
+    },
+    {
+      "id": "radio",
+      "page": "radio",
+      "art": "radio",
+      "eyebrow": "RADIO INTERNET",
+      "title": "Radio Indonesia dan dunia, langsung",
+      "text": "Gen FM, Prambors, RRI, hingga BBC dalam satu tempat.",
+      "cta": "Jelajahi radio",
+      "action": "go:radio",
+      "en": {
+        "eyebrow": "INTERNET RADIO",
+        "title": "Live radio from Indonesia and the world",
+        "text": "Gen FM, Prambors, RRI, and the BBC in one place.",
+        "cta": "Browse radio"
+      }
+    },
+    {
+      "id": "eq",
+      "page": "settings",
+      "art": "eq",
+      "eyebrow": "EQUALIZER 10 BAND",
+      "title": "Atur suara sesuai selera Anda",
+      "text": "Preset siap pakai dan profil Audiophile untuk telinga yang teliti.",
+      "cta": "Buka equalizer",
+      "action": "eq",
+      "en": {
+        "eyebrow": "10-BAND EQUALIZER",
+        "title": "Tune the sound to your taste",
+        "text": "Ready-made presets and an Audiophile profile for careful ears.",
+        "cta": "Open equalizer"
+      }
+    }
+  ]
+}
