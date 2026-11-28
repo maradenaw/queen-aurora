@@ -208,7 +208,7 @@ class Library extends EventTarget {
   }
 
   /** Ambil File untuk diputar. Melempar error yang jelas bila file hilang atau izin belum diberikan. */
-  async getFile(t) {
+  async getFile(t, ask = true) {
     if (t.source === 'blob') {
       const b = await db.get('blobs', t.id);
       if (!b) throw Object.assign(new Error('Salinan lagu tidak ditemukan'), { code: 'missing' });
@@ -218,13 +218,13 @@ class Library extends EventTarget {
       const h = await db.get('handles', t.id);
       if (!h) throw Object.assign(new Error('File tidak ditemukan'), { code: 'missing' });
       let p = await h.queryPermission({ mode: 'read' });
-      if (p !== 'granted') p = await h.requestPermission({ mode: 'read' });
+      if (p !== 'granted' && ask) p = await h.requestPermission({ mode: 'read' });
       if (p !== 'granted') throw Object.assign(new Error('Izin file belum diberikan'), { code: 'permission' });
       return h.getFile();
     }
     const folder = this.folders.get(t.folderId);
     if (!folder) throw Object.assign(new Error('Folder sudah dihapus dari pustaka'), { code: 'missing' });
-    if ((await this.folderPermission(folder, true)) !== 'granted') throw Object.assign(new Error('Izin folder belum diberikan'), { code: 'permission' });
+    if ((await this.folderPermission(folder, ask)) !== 'granted') throw Object.assign(new Error('Izin folder belum diberikan'), { code: 'permission' });
     try {
       return await (await resolvePath(folder.handle, t.path)).getFile();
     } catch (e) {
@@ -238,6 +238,29 @@ class Library extends EventTarget {
     const folder = this.folders.get(t.folderId);
     try { return await (await (await resolvePath(folder.handle, t.path.replace(/\.[^.]+$/, '.lrc'), true)).getFile()).text(); }
     catch (e) { return null; }
+  }
+
+  /** Lagu lama yang ditambahkan satu per satu (Chrome meminta izin untuk setiap file). */
+  handleTracks() { return this.list().filter(t => t.source === 'handle'); }
+
+  /**
+   * Pindahkan lagu "per file" ke folder yang baru ditambahkan: dicocokkan lewat nama + ukuran file.
+   * Data pengguna (favorit, rating, jumlah putar) ikut dipindah. Mengembalikan peta idLama → idBaru.
+   */
+  async migrateHandlesToFolder(folderId) {
+    const inFolder = this.list().filter(t => t.folderId === folderId);
+    const bySig = new Map(inFolder.map(t => [t.name + '|' + t.size, t]));
+    const map = new Map(); const batch = [];
+    for (const old of this.handleTracks()) {
+      const nt = bySig.get(old.name + '|' + old.size); if (!nt) continue;
+      nt.favorite = nt.favorite || old.favorite; nt.rating = nt.rating || old.rating;
+      nt.playCount = (nt.playCount || 0) + (old.playCount || 0); nt.lastPlayed = Math.max(nt.lastPlayed || 0, old.lastPlayed || 0);
+      nt.addedAt = Math.min(nt.addedAt || Date.now(), old.addedAt || Date.now()); nt.customArtKey = nt.customArtKey || old.customArtKey;
+      batch.push(nt); map.set(old.id, nt.id);
+    }
+    await this.commit(batch);
+    await this.removeTracks([...map.keys()]);
+    return map;
   }
 
   /** Hapus dari pustaka saja. File musik asli tidak pernah dihapus. */
