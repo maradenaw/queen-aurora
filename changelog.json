@@ -2,6 +2,16 @@
   "app": "Queen Aurora Music Player",
   "releases": [
     {
+      "version": "1.3.1",
+      "date": "2026-11-28",
+      "title": "Now Playing lebih rapi di HP",
+      "items": [
+        "Layar Now Playing pas satu layar di semua ukuran HP dan tidak bisa tergeser",
+        "Lirik dan Antrean kini tampil di panel yang meluncur dari bawah, tutup dengan menarik ke bawah",
+        "Tombol kembali di HP menutup panel terlebih dahulu"
+      ]
+    },
+    {
       "version": "1.3.0",
       "date": "2026-11-28",
       "title": "Pemberitahuan pembaruan",
