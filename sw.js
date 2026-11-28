@@ -1,7 +1,7 @@
 // Queen Aurora — service worker: aplikasi tetap terbuka cepat dan bisa dipakai tanpa internet.
 // Musik tidak pernah melewati atau disimpan oleh service worker.
-const VERSION = 'qa-1.3.1';
-const APP_VERSION = '1.3.1';
+const VERSION = 'qa-1.3.2';
+const APP_VERSION = '1.3.2';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/ui.js', './js/views.js', './js/db.js', './js/library.js', './js/metadata.js',
@@ -9,7 +9,7 @@ const SHELL = [
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-64.png',
 ];
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== 'qa-meta').map((k) => caches.delete(k)))).then(() => self.clients.claim()));
