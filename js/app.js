@@ -9,7 +9,7 @@ import { Visualizer, paletteFromUrl } from './visualizer.js';
 import { techLabel, isHiRes, formatName } from './metadata.js';
 import * as V from './views.js';
 
-A.version = '1.0.1';
+A.version = '1.0.2';
 const DEFAULTS = {
   theme: 'dark', profile: 'adaptive', minimalPath: true, volume: 0.8, muted: false,
   eqEnabled: false, eq: [...EQ_PRESETS.Flat], preamp: 0, eqPreset: 'Flat', eqCustom: {}, clipGuard: true,
@@ -104,7 +104,14 @@ A.action = async (act, arg) => {
         toast(`${map.size} lagu dipindahkan ke folder "${f.name}". Izin cukup sekali untuk satu folder.` + (left ? ` ${left} lagu lain ada di folder berbeda — ulangi untuk folder tersebut.` : ''), 7000);
         checkHandleTracks(); A.refresh(); break;
       }
-      case 'import': { const files = await pickFile('audio/*,.mp3,.m4a,.aac,.flac,.wav,.aif,.aiff,.ogg,.opus', true); if (!files.length) return; requestPersistence(); const n = await library.importFiles(files); toast(n ? `${n} lagu diimpor` : 'Tidak ada lagu baru'); break; }
+      case 'import': {
+        const files = await pickFile('audio/*,.mp3,.m4a,.aac,.flac,.wav,.aif,.aiff,.ogg,.opus', true); if (!files.length) return;
+        requestPersistence();
+        const n = await library.importFiles(files); const fail = library.lastFailed || [];
+        if (fail.length) sheet(`<p>${n} lagu berhasil diimpor. ${fail.length} lagu gagal:</p><ul>${fail.map(f => `<li><b>${esc(f.name)}</b> — ${esc(f.reason)}</li>`).join('')}</ul><p class="muted">Lagu yang gagal bisa dicoba impor lagi. Bila file tersimpan di Google Drive/awan, unduh dulu ke penyimpanan HP.</p>`, { title: 'Hasil impor' });
+        else toast(n ? `${n} lagu diimpor` : 'Semua lagu sudah ada di pustaka');
+        break;
+      }
       case 'rescan': { const f = library.folders.get(arg); const n = await library.scanFolder(f); toast(n ? `${n} lagu baru ditemukan` : 'Pustaka sudah terbaru'); break; }
       case 'rescan-all': { for (const f of library.folders.values()) await library.scanFolder(f); toast('Pemindaian selesai'); break; }
       case 'radio': A.go('radio'); break;
@@ -449,8 +456,8 @@ async function boot() {
   library.addEventListener('track', (e) => { if (P.track && e.detail.id === P.track.id) { P.track = e.detail; updateBar(); } });
   library.addEventListener('scan', (e) => {
     const b = $('#banner'); const s = e.detail;
-    if (s) { b.hidden = false; b.innerHTML = `${icon('refresh')}<span>${esc(s.label)}${s.total ? ` (${s.done}/${s.total})` : ''}</span>`; }
-    else if (b.textContent.includes('Memindai') || b.textContent.includes('Mengimpor') || b.textContent.includes('Menambahkan')) { b.hidden = true; checkHandleTracks(); }
+    if (s) { b.hidden = false; b.dataset.kind = 'scan'; b.innerHTML = `${icon('refresh')}<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.label)}</span><b style="flex:none">${s.total ? `${Math.min(s.done + 1, s.total)}/${s.total}` : ''}</b>${s.total ? `<div class="progress" style="position:absolute;left:14px;right:14px;bottom:6px;margin:0"><i style="width:${s.done / s.total * 100}%"></i></div>` : ''}`; b.style.position = 'relative'; }
+    else if (b.dataset.kind === 'scan') { b.hidden = true; b.dataset.kind = ''; checkHandleTracks(); }
   });
   playlists.addEventListener('change', () => { buildSidePlaylists(); if (A.route.startsWith('playlist')) softRefresh(); });
 
