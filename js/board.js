@@ -96,7 +96,9 @@ export function mountBoard(page, host) {
   el.className = 'board'; el.setAttribute('aria-label', T('Papan kampanye'));
   el.innerHTML = `<div class="bd-track">${slides.map(slideHTML).join('')}</div>
     ${slides.length > 1 ? `<div class="bd-dots" role="tablist">${slides.map((c, i) => `<button role="tab" data-dot="${i}" aria-label="${esc(T('Banner {n}', { n: i + 1 }))}"></button>`).join('')}</div>` : ''}`;
-  host.prepend(el);
+  // di Beranda banner diletakkan setelah pintasan koleksi; di halaman lain paling atas
+  const after = host.querySelector(':scope > .home-tiles');
+  if (after) after.after(el); else host.prepend(el);
   const show = (i, user = false) => {
     idx = (i + slides.length) % slides.length; memo[page] = idx;
     el.querySelector('.bd-track').style.transform = `translateX(${-idx * 100}%)`;
