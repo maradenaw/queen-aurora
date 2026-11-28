@@ -10,9 +10,12 @@ import { techLabel, isHiRes, formatName } from './metadata.js';
 import * as V from './views.js';
 import * as U from './updates.js';
 import { loadCampaigns } from './board.js';
+import { host as SH } from './streamhost.js';
+import { PROVIDERS as SXP } from './streaming.js';
+const SX_NAME = (k) => SXP[k]?.name || k;
 import { t as T, translateStatic, LANG } from './i18n.js';
 
-A.version = '1.6.0';
+A.version = '1.7.0';
 const DEFAULTS = {
   theme: 'dark', profile: 'adaptive', minimalPath: true, volume: 0.8, muted: false,
   eqEnabled: false, eq: [...EQ_PRESETS.Flat], preamp: 0, eqPreset: 'Flat', eqCustom: {}, clipGuard: true,
@@ -21,12 +24,10 @@ const DEFAULTS = {
 };
 
 // ---------------------------------------------------------------- navigasi
-const NAV = [
-  ['home', 'home', 'Beranda'], ['library', 'library', 'Pustaka Musik'], ['albums', 'album', 'Album'], ['artists', 'artist', 'Artis'],
-  ['songs', 'song', 'Lagu'], ['playlists', 'playlist', 'Playlist'], ['favorites', 'heart', 'Favorit'], ['recent', 'history', 'Terakhir Diputar'],
-  ['radio', 'radio', 'Radio Internet'], ['streaming', 'cloud', 'Streaming'], ['settings', 'settings', 'Pengaturan'],
-];
-const TABS = [['home', 'home', 'Beranda'], ['library', 'library', 'Pustaka'], ['search', 'search', 'Cari'], ['radio', 'radio', 'Radio'], ['settings', 'settings', 'Setelan']];
+// komputer dan HP memakai lima menu yang sama
+const NAV = [['home', 'home', 'Beranda'], ['streaming', 'cloud', 'Streaming'], ['search', 'search', 'Cari'], ['radio', 'radio', 'Radio Internet'], ['settings', 'settings', 'Pengaturan']];
+const TABS = [['home', 'home', 'Beranda'], ['streaming', 'cloud', 'Streaming'], ['search', 'search', 'Cari'], ['radio', 'radio', 'Radio'], ['settings', 'settings', 'Setelan']];
+const TOP = ['home', 'streaming', 'search', 'radio', 'settings'];
 A.route = 'home'; const stack = [];
 
 A.go = (route, { push = true } = {}) => {
@@ -38,14 +39,14 @@ function back() { const r = stack.pop(); A.go(r || 'home', { push: false }); }
 function render() {
   const r = A.route; A.applySearch = null;
   const top = r.split(':')[0];
-  $$('#nav .nav-i').forEach(b => b.classList.toggle('on', b.dataset.r === top || (top === 'album' && b.dataset.r === 'albums') || (top === 'artist' && b.dataset.r === 'artists') || (top === 'playlist' && b.dataset.r === 'playlists')));
-  $$('#sidePlaylists .nav-i').forEach(b => b.classList.toggle('on', r === 'playlist:' + b.dataset.id));
-  const tabOf = { home: 'home', search: 'search', radio: 'radio', settings: 'settings', streaming: 'settings' };
-  $$('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.r === (tabOf[top] || (top === 'home' ? 'home' : 'library'))));
+  const tab = TOP.includes(top) ? top : ['duplicates', 'broken'].includes(top) ? 'settings' : 'home';
+  $$('#nav .nav-i').forEach(b => b.classList.toggle('on', b.dataset.r === tab));
+  $$('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.r === tab));
+  if (top !== 'streaming') SH.attach(null); // pemutar streaming tetap hidup di menu lain
   const arg = r.slice(top.length + 1);
   switch (top) {
     case 'home': V.renderHome(); break;
-    case 'library': V.renderLibrary(); break;
+    case 'library': V.renderHome(); break;
     case 'songs': V.renderSongs('Lagu'); break;
     case 'search': V.renderSongs('Cari'); mobileSearch(); break;
     case 'albums': V.renderAlbums(); break;
@@ -63,7 +64,7 @@ function render() {
     case 'broken': V.renderBroken(); break;
     default: V.renderHome();
   }
-  if (stack.length && !['home', 'library', 'search', 'radio', 'settings', 'songs', 'albums', 'artists', 'playlists', 'favorites', 'recent', 'streaming'].includes(top)) $('#backBtn').hidden = false;
+  if (stack.length && !TOP.includes(top) && top !== 'library') $('#backBtn').hidden = false;
 }
 A.refresh = () => { const y = $('#scroll').scrollTop; render(); $('#scroll').scrollTop = y; };
 let refreshT; const softRefresh = () => { clearTimeout(refreshT); refreshT = setTimeout(() => { if (!['settings', 'radio'].includes(A.route) && !document.querySelector('.sheet-root.open')) A.refresh(); }, 250); };
@@ -84,7 +85,6 @@ function buildNav() {
   $('#newPlaylist').innerHTML = icon('plus');
   $('#newPlaylist').onclick = () => A.action('new-playlist');
   $('#backBtn').innerHTML = icon('back'); $('#backBtn').onclick = back;
-  buildSidePlaylists();
 }
 function buildSidePlaylists() {
   $('#sidePlaylists').innerHTML = playlists.list().map(p => `<button class="nav-i" data-id="${esc(p.id)}">${icon('playlist')}<span>${esc(p.name)}</span></button>`).join('') || `<span class="faint" style="font-size:12.5px;padding:6px 10px">${T('Belum ada playlist')}</span>`;
@@ -120,7 +120,7 @@ A.action = async (act, arg) => {
       case 'rescan-all': { for (const f of library.folders.values()) await library.scanFolder(f); toast(T('Pemindaian selesai')); break; }
       case 'radio': A.go('radio'); break;
       case 'shuffle': { const ids = library.list().filter(t => !t.broken && !t.missing).map(t => t.id); if (!ids.length) return toast(T('Pustaka masih kosong')); A.player.setShuffle(true); A.player.playTracks(ids, Math.floor(Math.random() * ids.length)); break; }
-      case 'resume': A.player.toggle(); break;
+      case 'resume': A.player.resumeLocal(); break;
       case 'new-playlist': { const n = await ask(T('Nama playlist baru'), { placeholder: T('mis. Perjalanan Pagi') }); if (n) { const p = await playlists.create(n); A.go('playlist:' + p.id); } break; }
       case 'import-m3u': { const [f] = await pickFile('.m3u,.m3u8,audio/x-mpegurl'); if (!f) return; const r = await playlists.fromM3U(await f.text(), f.name.replace(/\.m3u8?$/i, '')); toast(T('{n} lagu cocok', { n: r.matched }) + (r.missing ? ', ' + T('{n} tidak ditemukan di pustaka', { n: r.missing }) : '')); A.go('playlist:' + r.playlist.id); break; }
       case 'eq': V.eqSheet(); break;
@@ -147,7 +147,19 @@ matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => A
 const pIcon = (playing) => icon(playing ? 'pause' : 'play');
 function setRange(el, v) { el.value = v; el.style.setProperty('--p', (v / el.max * 100) + '%'); }
 let seeking = false;
+// sumber yang tampil di bar pemutar: 'player' (lagu lokal/radio) atau 'stream' (pemutar streaming)
+A.barSrc = 'player';
+const onStream = () => A.barSrc === 'stream' && !!SH.item;
+A.togglePlay = () => (onStream() ? (SH.controllable ? SH.toggle() : A.go('streaming')) : A.player.toggle());
+function streamTime() {
+  const { pos, dur } = SH.state;
+  if (!seeking) { const v = dur ? Math.round(pos / dur * 1000) : 0; setRange($('#seek'), v); setRange($('#npSeek'), v); }
+  $('#tCur').textContent = $('#npCur').textContent = dur ? fmtTime(pos) : '';
+  $('#tDur').textContent = $('#npDur').textContent = dur ? fmtTime(dur) : '';
+  $('#thinBar').style.width = dur ? (pos / dur * 100) + '%' : '0';
+}
 function updateTime() {
+  if (onStream()) return streamTime();
   const e = A.engine; const radio = A.player.mode === 'radio';
   const d = radio ? 0 : (e.duration || A.player.track?.duration || 0); const c = radio ? 0 : (A.player.track && e.el.src ? e.currentTime : (A.player.resumeAt || 0));
   if (!seeking) { const v = d ? Math.round(c / d * 1000) : 0; setRange($('#seek'), v); setRange($('#npSeek'), v); }
@@ -157,7 +169,19 @@ function updateTime() {
   if (A.player.lyrics?.synced && !$('#np').hidden) highlightLyric(c);
   miniUpdate();
 }
+function streamBar() {
+  const it = SH.item, pv = SX_NAME(it.provider);
+  $('#plTitle').textContent = $('#npTitle').textContent = $('#immTitle').textContent = it.title || pv;
+  $('#plArtist').textContent = $('#npArtist').textContent = $('#immArtist').textContent = `${pv} · Streaming`;
+  $('#npAlbum').textContent = '';
+  for (const el of [$('#plArt'), $('#npArt')]) { el.style.backgroundImage = it.art ? `url("${it.art}")` : ''; el.classList.toggle('has-art', !!it.art); el.innerHTML = it.art ? '' : icon('cloud'); }
+  for (const b of [$('#plFav'), $('#npFav')]) b.hidden = true;
+  $('#qualityChip').hidden = true; $('#npTech').innerHTML = `<span class="chip">Streaming · ${esc(pv)}</span>`;
+  $('#npSrc').textContent = 'Streaming';
+  updateStatus(); updateTime(); miniUpdate(true);
+}
 async function updateBar() {
+  if (onStream()) return streamBar();
   const p = A.player, t = p.track, st = p.station;
   const title = t ? t.title : st ? st.name : T('Belum ada lagu');
   const sub = t ? t.artist : st ? T('Radio Internet · siaran langsung') : T('Pilih lagu untuk diputar');
@@ -165,7 +189,7 @@ async function updateBar() {
   $('#plArtist').textContent = $('#npArtist').textContent = $('#immArtist').textContent = sub;
   $('#npAlbum').textContent = t ? `${t.album}${t.year ? ' · ' + t.year : ''}` : '';
   const art = t ? await library.artUrl(t) : st?.art || null;
-  for (const el of [$('#plArt'), $('#npArt')]) { el.style.backgroundImage = art ? `url("${art}")` : ''; el.classList.toggle('has-art', !!art); if (!el.innerHTML) el.innerHTML = icon(st ? 'radio' : 'song'); }
+  for (const el of [$('#plArt'), $('#npArt')]) { el.style.backgroundImage = art ? `url("${art}")` : ''; el.classList.toggle('has-art', !!art); el.innerHTML = art ? '' : icon(st ? 'radio' : 'song'); }
   $('#npBg').style.backgroundImage = art ? `url("${art}")` : 'radial-gradient(circle at 30% 30%,#6b4cff,transparent 60%),radial-gradient(circle at 70% 70%,#d9b56a,transparent 60%)';
   const pal = A.settings.visTheme === 'art' || A.settings.visMode === 'artwork' ? await paletteFromUrl(art) : null;
   A.vis.forEach(v => v.setArt(art, pal));
@@ -181,12 +205,12 @@ async function updateBar() {
 }
 const shortTech = (x) => x.lossless && x.bitDepth && x.sampleRate ? `${formatName(x)} ${x.bitDepth}/${+(x.sampleRate / 1000).toFixed(1)}` : `${formatName(x)}${x.bitrate ? ' ' + x.bitrate + 'k' : ''}`;
 function updateStatus() {
-  const p = A.player, playing = p.playing;
+  const p = A.player, stream = onStream(), playing = stream ? SH.playing : p.playing;
   for (const b of [$('#btnPlay'), $('#npPlay'), $('#immPlay')]) b.innerHTML = pIcon(playing);
   const sh = A.settings.shuffle, rp = A.settings.repeat;
   for (const b of [$('#btnShuffle'), $('#npShuffle')]) { b.classList.toggle('on', sh); }
   for (const [b, one] of [[$('#btnRepeat'), $('#rep1')], [$('#npRepeat'), $('#npRep1')]]) { b.classList.toggle('on', rp !== 'off'); one.textContent = rp === 'one' ? '1' : ''; b.title = T({ off: 'Ulangi: mati', all: 'Ulangi: semua', one: 'Ulangi: satu lagu' }[rp]); }
-  const radio = p.mode === 'radio';
+  const radio = p.mode === 'radio' || stream;
   for (const id of ['btnPrev', 'btnNext', 'npPrev', 'npNext', 'btnShuffle', 'btnRepeat', 'npShuffle', 'npRepeat', 'immPrev', 'immNext']) $('#' + id).disabled = radio;
   $('#seek').disabled = $('#npSeek').disabled = radio;
   $('#btnMute').innerHTML = icon(A.engine.muted || A.engine.volume === 0 ? 'mute' : 'volume');
@@ -196,7 +220,7 @@ function updateStatus() {
 
 function bindBar() {
   const p = A.player, e = A.engine;
-  $('#btnPlay').onclick = $('#npPlay').onclick = $('#immPlay').onclick = () => p.toggle();
+  $('#btnPlay').onclick = $('#npPlay').onclick = $('#immPlay').onclick = () => A.togglePlay();
   $('#btnNext').onclick = $('#npNext').onclick = $('#immNext').onclick = () => p.next();
   $('#btnPrev').onclick = $('#npPrev').onclick = $('#immPrev').onclick = () => p.prev();
   $('#btnShuffle').onclick = $('#npShuffle').onclick = () => { p.setShuffle(!A.settings.shuffle); A.save(); toast(T(A.settings.shuffle ? 'Acak aktif' : 'Acak mati')); };
@@ -210,11 +234,11 @@ function bindBar() {
   $('#btnEQ').innerHTML = icon('eq'); $('#btnEQ').onclick = () => V.eqSheet();
   $('#btnMini').innerHTML = icon('mini'); $('#btnMini').onclick = openMini;
   $('#btnImm').innerHTML = icon('expand'); $('#btnImm').onclick = openImm;
-  $('#plArt').onclick = $('#plMeta').onclick = () => openNP();
+  $('#plArt').onclick = $('#plMeta').onclick = () => (onStream() ? A.go('streaming') : openNP());
   $('#plFav').onclick = $('#npFav').onclick = () => p.track && A.toggleFav(p.track);
   $('#qualityChip').onclick = () => openNP('details');
   // HP: ketuk bilah pemutar membuka Now Playing
-  $('#player').addEventListener('click', (ev) => { if (innerWidth <= 820 && !ev.target.closest('button,input')) openNP(); });
+  $('#player').addEventListener('click', (ev) => { if (innerWidth <= 820 && !ev.target.closest('button,input')) (onStream() ? A.go('streaming') : openNP()); });
   const seekEl = (el) => {
     el.addEventListener('input', () => { seeking = true; const d = e.duration || 0; el.style.setProperty('--p', (el.value / 10) + '%'); $('#tCur').textContent = $('#npCur').textContent = fmtTime(el.value / 1000 * d); });
     el.addEventListener('change', () => { const d = e.duration || 0; if (A.player.track && !e.el.src) { A.player.resumeAt = el.value / 1000 * (A.player.track.duration || 0); } else p.seek(el.value / 1000 * d); seeking = false; });
@@ -356,13 +380,14 @@ async function openMini() {
     const st = d.createElement('style'); st.textContent = `body{overflow:hidden;background:var(--bg2)}.mini{display:flex;gap:12px;align-items:center;padding:12px;height:100vh}.mini .art{width:88px;height:88px;border-radius:12px}.mini .m{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.mini b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mini span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mini .c{display:flex;gap:4px;align-items:center}.mini .bar{height:3px;border-radius:3px;background:var(--line2);overflow:hidden}.mini .bar i{display:block;height:100%;background:var(--gold);width:0}@media (max-height:100px){.mini .art{width:56px;height:56px}}`;
     d.head.appendChild(st);
     d.body.innerHTML = `<div class="mini"><div class="art" id="mArt">${icon('song')}</div><div class="m"><b id="mT"></b><span id="mA"></span><div class="bar"><i id="mBar"></i></div><div class="c"><button class="icon-btn" id="mPrev">${icon('prev')}</button><button class="play-btn" id="mPlay"></button><button class="icon-btn" id="mNext">${icon('next')}</button></div></div></div>`;
-    d.getElementById('mPlay').onclick = () => A.player.toggle(); d.getElementById('mNext').onclick = () => A.player.next(); d.getElementById('mPrev').onclick = () => A.player.prev();
+    d.getElementById('mPlay').onclick = () => A.togglePlay(); d.getElementById('mNext').onclick = () => A.player.next(); d.getElementById('mPrev').onclick = () => A.player.prev();
     miniWin.addEventListener('pagehide', () => { miniWin = null; });
     miniUpdate(true);
   } catch (e) { miniWin = null; toast(T('Mini player tidak dapat dibuka: {x}', { x: e.message })); }
 }
 async function miniUpdate(full = false) {
   if (!miniWin) return; const d = miniWin.document; const p = A.player, t = p.track;
+  if (onStream()) { const it = SH.item; d.getElementById('mBar').style.width = SH.state.dur ? (SH.state.pos / SH.state.dur * 100) + '%' : '0'; if (!full) return; d.getElementById('mT').textContent = it.title || SX_NAME(it.provider); d.getElementById('mA').textContent = SX_NAME(it.provider) + ' · Streaming'; d.getElementById('mPlay').innerHTML = pIcon(SH.playing); const el = d.getElementById('mArt'); el.style.backgroundImage = it.art ? `url("${it.art}")` : ''; el.classList.toggle('has-art', !!it.art); return; }
   const e = A.engine; const dur = e.duration || 0;
   d.getElementById('mBar').style.width = dur && p.mode === 'local' ? (e.currentTime / dur * 100) + '%' : '0';
   if (!full) return;
@@ -388,7 +413,7 @@ function bindKeys() {
     if ($('#sheet').classList.contains('open') && ev.key !== ' ') return;
     const p = A.player, e = A.engine, k = ev.key;
     const doit = (fn) => { ev.preventDefault(); fn(); };
-    if (k === ' ') doit(() => p.toggle());
+    if (k === ' ') doit(() => A.togglePlay());
     else if (k === 'ArrowRight') doit(() => ev.shiftKey ? p.next() : p.seekBy(10));
     else if (k === 'ArrowLeft') doit(() => ev.shiftKey ? p.prev() : p.seekBy(-10));
     else if (k === 'ArrowUp') doit(() => { e.setVolume(e.volume + 0.05); A.settings.volume = e.volume; setRange($('#vol'), Math.round(e.volume * 100)); A.save(); });
@@ -398,7 +423,7 @@ function bindKeys() {
     else if (/^[mM]$/.test(k)) $('#btnMute').click(); else if (/^[lL]$/.test(k)) p.track && A.toggleFav(p.track);
     else if (/^[qQ]$/.test(k)) queueSheet(); else if (/^[eE]$/.test(k)) V.eqSheet();
     else if (/^[fF]$/.test(k)) ($('#imm').hidden ? openImm() : history.back());
-    else if (k === '/') doit(() => { if (innerWidth > 820) $('#search').focus(); else A.go('search'); });
+    else if (k === '/') doit(() => A.go('search'));
     else if (k === '?') V.shortcutsSheet();
     else if (k === 'Escape') { if (!$('#imm').hidden || !$('#np').hidden) history.back(); }
   });
@@ -473,6 +498,23 @@ async function boot() {
   // peristiwa
   const P = A.player;
   P.addEventListener('track', () => updateBar());
+  // satu sumber bersuara: yang baru diputar menjeda yang lain (dijeda, tidak dihentikan/diulang)
+  const claimPlayer = () => {
+    const name = SH.item ? SX_NAME(SH.item.provider) : '';
+    if (SH.pause()) toast(T('Jeda pemutar {x} secara manual di halaman Streaming.', { x: name }), 5000);
+    if (A.barSrc !== 'player') { A.barSrc = 'player'; updateBar(); }
+  };
+  A.engine.addEventListener('play', claimPlayer);
+  A.engine.addEventListener('radio-play', claimPlayer);
+  SH.addEventListener('play', () => {
+    if (P.playing) P.engine.pause();
+    if (SH.controllable || !P.track) { A.barSrc = 'stream'; }
+    updateBar();
+  });
+  SH.addEventListener('change', () => {
+    if (A.route === 'streaming') V.paintStreaming();
+    if (A.barSrc === 'stream') { if (!SH.item) { A.barSrc = 'player'; updateBar(); } else streamBar(); }
+  });
   P.addEventListener('status', () => { updateStatus(); if (A.route === 'radio') V.paintStations(); });
   P.addEventListener('time', updateTime);
   P.addEventListener('queue', () => { if (queueSheetRef) queueSheetRef(); if (!$('#np').hidden && npTab === 'queue') renderNpPanel(); });
@@ -491,7 +533,7 @@ async function boot() {
     if (s) { b.hidden = false; b.dataset.kind = 'scan'; b.innerHTML = `${icon('refresh')}<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.label)}</span><b style="flex:none">${s.total ? `${Math.min(s.done + 1, s.total)}/${s.total}` : ''}</b>${s.total ? `<div class="progress" style="position:absolute;left:14px;right:14px;bottom:6px;margin:0"><i style="width:${s.done / s.total * 100}%"></i></div>` : ''}`; b.style.position = 'relative'; }
     else if (b.dataset.kind === 'scan') { b.hidden = true; b.dataset.kind = ''; checkHandleTracks(); U.reshowBanner(); }
   });
-  playlists.addEventListener('change', () => { buildSidePlaylists(); if (A.route.startsWith('playlist')) softRefresh(); });
+  playlists.addEventListener('change', () => { buildSidePlaylists(); if (A.route.startsWith('playlist') || A.route === 'home') softRefresh(); });
 
   // pencarian desktop
   $('#search').addEventListener('input', (e) => { A.searchQ = e.target.value; if (!['songs', 'search'].includes(A.route.split(':')[0])) A.go('songs'); else A.applySearch && A.applySearch(); });
