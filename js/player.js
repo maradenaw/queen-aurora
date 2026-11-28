@@ -3,6 +3,7 @@ import { Queue } from './queue.js';
 import { library } from './library.js';
 import { kv } from './db.js';
 import { aiffToWav, canPlay } from './metadata.js';
+import { t as T } from './i18n.js';
 
 export class Player extends EventTarget {
   constructor(engine, settings) {
@@ -44,7 +45,7 @@ export class Player extends EventTarget {
 
   async urlFor(t, ask = true) {
     if (this.urls.has(t.id)) return this.urls.get(t.id);
-    if (t.tech?.codec === 'ALAC' && !canPlay(t.tech)) throw Object.assign(new Error('format ALAC tidak didukung browser ini (dapat diputar di Safari/iPhone/iPad)'), { code: 'unsupported' });
+    if (t.tech?.codec === 'ALAC' && !canPlay(t.tech)) throw Object.assign(new Error(T('format ALAC tidak didukung browser ini (dapat diputar di Safari/iPhone/iPad)')), { code: 'unsupported' });
     let file = await library.getFile(t, ask);
     // AIFF: dikonversi ke WAV di memori tanpa mengubah sampel bila browser tidak mendukung AIFF
     if ((t.tech?.container || '').startsWith('AIFF') && !canPlay(t.tech)) file = await aiffToWav(file);
@@ -85,7 +86,7 @@ export class Player extends EventTarget {
     } catch (err) {
       if (err.code === 'permission') { this.emit('needs-permission', t); return; }
       if (err.code !== 'unsupported') await library.update(t.id, { missing: err.code === 'missing' || t.missing, broken: err.code !== 'missing' ? true : t.broken });
-      this.emit('toast', `Tidak bisa memutar "${t.title}": ${err.message}`);
+      this.emit('toast', T('Tidak bisa memutar "{x}": {e}', { x: t.title, e: T(err.message) }));
       this.skipBroken();
     }
   }
@@ -147,7 +148,7 @@ export class Player extends EventTarget {
   }
   onEnded() {
     if (this.crossing) return;
-    if (this.sleep && this.sleep.endOfTrack) { this.cancelSleep(); this.emit('toast', 'Timer tidur: pemutaran dihentikan.'); this.emit('status'); return; }
+    if (this.sleep && this.sleep.endOfTrack) { this.cancelSleep(); this.emit('toast', T('Timer tidur: pemutaran dihentikan.')); this.emit('status'); return; }
     if (this.queue.repeat === 'one') { this.engine.currentTime = 0; this.engine.play(); this.counted = false; return; }
     if (this.queue.next(true)) this.loadCurrent(true, 0, true);
     else { this.emit('status'); this.emit('ended-all'); }
@@ -157,7 +158,7 @@ export class Player extends EventTarget {
     const t = this.track; if (!t) return;
     const code = this.engine.el.error?.code;
     library.update(t.id, { broken: true });
-    this.emit('toast', `"${t.title}" tidak dapat diputar${code === 4 ? ' (format tidak didukung perangkat ini)' : ''}. Lanjut ke lagu berikutnya.`);
+    this.emit('toast', T(code === 4 ? '"{x}" tidak dapat diputar (format tidak didukung perangkat ini). Lanjut ke lagu berikutnya.' : '"{x}" tidak dapat diputar. Lanjut ke lagu berikutnya.', { x: t.title }));
     this.skipBroken();
   }
 
@@ -177,7 +178,7 @@ export class Player extends EventTarget {
     this.emit('sleep', this.sleep);
   }
   sleepFade() { if (this.sleep && !this.sleep.fading) { this.sleep.fading = true; this.sleep.vol = this.engine.volume; const v0 = this.engine.volume; const t0 = Date.now(); this.sleep.fi = setInterval(() => { const k = Math.min(1, (Date.now() - t0) / 10000); this.engine.setVolume(v0 * (1 - k)); }, 200); } }
-  sleepStop() { const v = this.sleep?.vol; this.engine.pause(); this.cancelSleep(); if (v != null) this.engine.setVolume(v); this.emit('toast', 'Timer tidur: pemutaran dihentikan.'); this.emit('status'); }
+  sleepStop() { const v = this.sleep?.vol; this.engine.pause(); this.cancelSleep(); if (v != null) this.engine.setVolume(v); this.emit('toast', T('Timer tidur: pemutaran dihentikan.')); this.emit('status'); }
   cancelSleep() { if (this.sleep) { clearTimeout(this.sleep.timer); clearInterval(this.sleep.fi); if (this.sleep.fading && this.sleep.vol != null) this.engine.setVolume(this.sleep.vol); } this.sleep = null; this.emit('sleep', null); }
 
   // ---------------------------------------------------------------- lirik
