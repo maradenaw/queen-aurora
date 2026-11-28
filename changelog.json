@@ -2,6 +2,28 @@
   "app": "Queen Aurora Music Player",
   "releases": [
     {
+      "version": "1.6.0",
+      "date": "2026-11-29",
+      "title": "Tautan streaming dengan pemutar resmi",
+      "items": [
+        "Halaman Streaming kini bisa menyimpan tautan lagu, album, dan playlist dari Spotify, YouTube, YouTube Music, SoundCloud, Deezer, dan Apple Music",
+        "Tautan diputar dengan pemutar resmi layanannya, lengkap dengan tombol untuk membukanya langsung di aplikasi layanan tersebut",
+        "Koleksi tautan bisa disaring per layanan, diganti nama, dipindah ke atas, atau dihapus",
+        "Pemutar Queen Aurora otomatis dijeda saat Anda memutar musik streaming, agar suara tidak bertumpuk",
+        "Halaman Streaming kini bebas banner"
+      ],
+      "en": {
+        "title": "Streaming links with official players",
+        "items": [
+          "The Streaming page can now save links to songs, albums, and playlists from Spotify, YouTube, YouTube Music, SoundCloud, Deezer, and Apple Music",
+          "Links play in each service's official player, with a button to open them right in that service's app",
+          "Your link collection can be filtered by service, renamed, moved to the top, or removed",
+          "Queen Aurora's own player pauses automatically when you start streaming music, so sounds don't overlap",
+          "The Streaming page is now free of banners"
+        ]
+      }
+    },
+    {
       "version": "1.5.0",
       "date": "2026-11-28",
       "title": "Papan kampanye di setiap halaman",
