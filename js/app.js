@@ -10,7 +10,7 @@ import { techLabel, isHiRes, formatName } from './metadata.js';
 import * as V from './views.js';
 import * as U from './updates.js';
 
-A.version = '1.3.1';
+A.version = '1.3.2';
 const DEFAULTS = {
   theme: 'dark', profile: 'adaptive', minimalPath: true, volume: 0.8, muted: false,
   eqEnabled: false, eq: [...EQ_PRESETS.Flat], preamp: 0, eqPreset: 'Flat', eqCustom: {}, clipGuard: true,
