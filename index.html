@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Queen Aurora Music Player</title>
+<meta name="description" content="Queen Aurora — Your Music. Your World. Your Sound.">
+<meta name="author" content="Law Office MARADEN &amp; Co.">
+<meta name="theme-color" content="#121115" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-64.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Queen Aurora">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app" class="shell">
+  <aside class="sidebar" aria-label="Navigasi">
+    <div class="brand">
+      <img src="icons/icon-192.png" alt="" width="34" height="34">
+      <div><b>Queen Aurora</b><small>Your Music. Your World. Your Sound.</small></div>
+    </div>
+    <label class="search"><svg class="ic" viewBox="0 0 24 24"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg><input id="search" type="search" placeholder="Cari lagu, album, artis" autocomplete="off"></label>
+    <nav id="nav"></nav>
+    <div class="side-sec"><span>Playlist</span><button class="icon-btn sm" id="newPlaylist" title="Playlist baru" aria-label="Playlist baru"></button></div>
+    <div id="sidePlaylists" class="side-pl"></div>
+    <div class="side-foot">
+      <button class="btn ghost install-btn" id="installBtn" hidden></button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn" id="backBtn" aria-label="Kembali" hidden></button>
+      <h1 id="viewTitle">Beranda</h1>
+      <div class="top-actions" id="topActions"></div>
+    </header>
+    <div id="banner" class="banner" hidden></div>
+    <div class="scroll" id="scroll"><div id="view" class="view"></div></div>
+  </main>
+
+  <footer class="player" id="player" aria-label="Pemutar">
+    <div class="pl-progress-thin"><i id="thinBar"></i></div>
+    <div class="pl-left">
+      <button class="pl-art art" id="plArt" aria-label="Buka layar Now Playing"></button>
+      <div class="pl-meta" id="plMeta"><b id="plTitle">Belum ada lagu</b><span id="plArtist">Pilih lagu untuk diputar</span></div>
+      <button class="icon-btn fav" id="plFav" aria-label="Favorit"></button>
+    </div>
+    <div class="pl-center">
+      <div class="pl-ctrl">
+        <button class="icon-btn" id="btnShuffle" aria-label="Acak (S)" title="Acak (S)"></button>
+        <button class="icon-btn" id="btnPrev" aria-label="Sebelumnya" title="Sebelumnya (P)"></button>
+        <button class="play-btn" id="btnPlay" aria-label="Putar/Jeda" title="Putar/Jeda (Spasi)"></button>
+        <button class="icon-btn" id="btnNext" aria-label="Berikutnya" title="Berikutnya (N)"></button>
+        <button class="icon-btn" id="btnRepeat" aria-label="Ulangi (R)" title="Ulangi (R)"><span class="rep1" id="rep1"></span></button>
+      </div>
+      <div class="pl-seek"><span id="tCur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Posisi lagu"><span id="tDur">0:00</span></div>
+    </div>
+    <div class="pl-right">
+      <button class="chip q-chip" id="qualityChip" hidden></button>
+      <button class="icon-btn" id="btnLyrics" aria-label="Lirik" title="Lirik"></button>
+      <button class="icon-btn" id="btnQueue" aria-label="Antrean (Q)" title="Antrean (Q)"></button>
+      <button class="icon-btn" id="btnEQ" aria-label="Equalizer (E)" title="Equalizer (E)"></button>
+      <button class="icon-btn desk" id="btnMini" aria-label="Mini Player" title="Mini Player"></button>
+      <button class="icon-btn desk" id="btnImm" aria-label="Mode Immersive (F)" title="Mode Immersive (F)"></button>
+      <div class="vol desk"><button class="icon-btn" id="btnMute" aria-label="Bisukan (M)" title="Bisukan (M)"></button><input type="range" id="vol" min="0" max="100" value="80" aria-label="Volume"></div>
+    </div>
+  </footer>
+
+  <nav class="tabbar" id="tabbar" aria-label="Menu utama"></nav>
+</div>
+
+<section id="np" class="np" aria-label="Now Playing" hidden>
+  <div class="np-bg" id="npBg"></div>
+  <header class="np-top">
+    <button class="icon-btn" id="npClose" aria-label="Tutup"></button>
+    <div class="np-src" id="npSrc">Sedang diputar</div>
+    <button class="icon-btn" id="npMore" aria-label="Menu"></button>
+  </header>
+  <div class="np-body">
+    <div class="np-left">
+      <div class="np-art art" id="npArt"></div>
+      <div class="np-info">
+        <div class="np-titles"><h2 id="npTitle">—</h2><p id="npArtist">—</p><p class="np-album" id="npAlbum"></p></div>
+        <button class="icon-btn fav" id="npFav" aria-label="Favorit"></button>
+      </div>
+      <div class="np-tech" id="npTech"></div>
+      <div class="np-seek"><input type="range" id="npSeek" min="0" max="1000" value="0" aria-label="Posisi lagu"><div class="np-times"><span id="npCur">0:00</span><span id="npDur">0:00</span></div></div>
+      <div class="np-ctrl">
+        <button class="icon-btn" id="npShuffle" aria-label="Acak"></button>
+        <button class="icon-btn lg" id="npPrev" aria-label="Sebelumnya"></button>
+        <button class="play-btn lg" id="npPlay" aria-label="Putar/Jeda"></button>
+        <button class="icon-btn lg" id="npNext" aria-label="Berikutnya"></button>
+        <button class="icon-btn" id="npRepeat" aria-label="Ulangi"><span class="rep1" id="npRep1"></span></button>
+      </div>
+      <div class="np-vis"><canvas id="npCanvas"></canvas><div class="vis-note" id="npVisNote"></div></div>
+    </div>
+    <div class="np-right">
+      <div class="seg" id="npTabs" role="tablist">
+        <button data-tab="lyrics" class="on">Lirik</button><button data-tab="queue">Antrean</button><button data-tab="details">Detail</button>
+      </div>
+      <div class="np-panel" id="npPanel"></div>
+    </div>
+  </div>
+  <footer class="np-foot">
+    <button class="btn ghost" id="npEQ"></button>
+    <button class="btn ghost" id="npVis"></button>
+    <button class="btn ghost" id="npImm"></button>
+    <button class="btn ghost" id="npSleep"></button>
+  </footer>
+</section>
+
+<section id="imm" class="imm" aria-label="Mode Immersive" hidden>
+  <canvas id="immCanvas"></canvas>
+  <div class="imm-ui" id="immUi">
+    <div class="imm-top"><button class="icon-btn" id="immClose" aria-label="Keluar"></button><div class="vis-note" id="immNote"></div><button class="btn ghost" id="immMode"></button></div>
+    <div class="imm-bottom"><div><h2 id="immTitle"></h2><p id="immArtist"></p></div>
+      <div class="imm-ctrl"><button class="icon-btn" id="immPrev" aria-label="Sebelumnya"></button><button class="play-btn" id="immPlay" aria-label="Putar/Jeda"></button><button class="icon-btn" id="immNext" aria-label="Berikutnya"></button></div></div>
+  </div>
+</section>
+
+<div id="sheet" class="sheet-root"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

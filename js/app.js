@@ -1,0 +1,467 @@
+// Queen Aurora Music Player — titik masuk aplikasi
+import { A, $, $$, esc, icon, fmtTime, toast, sheet, ask, menu, sortable, fillArt, pickFile } from './ui.js';
+import { openDB, kv, requestPersistence } from './db.js';
+import { library, caps } from './library.js';
+import { playlists } from './playlists.js';
+import { AudioEngine, EQ_PRESETS, env } from './audio.js';
+import { Player } from './player.js';
+import { Visualizer, paletteFromUrl } from './visualizer.js';
+import { techLabel, isHiRes, formatName } from './metadata.js';
+import * as V from './views.js';
+
+A.version = '1.0.0';
+const DEFAULTS = {
+  theme: 'dark', profile: 'adaptive', minimalPath: true, volume: 0.8, muted: false,
+  eqEnabled: false, eq: [...EQ_PRESETS.Flat], preamp: 0, eqPreset: 'Flat', eqCustom: {}, clipGuard: true,
+  normalize: false, balance: 0, crossfade: 0, outputId: '', shuffle: false, repeat: 'off',
+  visMode: 'auto', visTheme: 'aurora', visIntensity: 1, visSensitivity: 1, visQuality: 'balanced', visTimeline: true, immFullscreen: true,
+};
+
+// ---------------------------------------------------------------- navigasi
+const NAV = [
+  ['home', 'home', 'Beranda'], ['library', 'library', 'Pustaka Musik'], ['albums', 'album', 'Album'], ['artists', 'artist', 'Artis'],
+  ['songs', 'song', 'Lagu'], ['playlists', 'playlist', 'Playlist'], ['favorites', 'heart', 'Favorit'], ['recent', 'history', 'Terakhir Diputar'],
+  ['radio', 'radio', 'Radio Internet'], ['streaming', 'cloud', 'Streaming'], ['settings', 'settings', 'Pengaturan'],
+];
+const TABS = [['home', 'home', 'Beranda'], ['library', 'library', 'Pustaka'], ['search', 'search', 'Cari'], ['radio', 'radio', 'Radio'], ['settings', 'settings', 'Setelan']];
+A.route = 'home'; const stack = [];
+
+A.go = (route, { push = true } = {}) => {
+  if (push && route !== A.route) { stack.push(A.route); if (stack.length > 30) stack.shift(); }
+  A.route = route; render(); $('#scroll').scrollTop = 0;
+};
+function back() { const r = stack.pop(); A.go(r || 'home', { push: false }); }
+function render() {
+  const r = A.route; A.applySearch = null;
+  const top = r.split(':')[0];
+  $$('#nav .nav-i').forEach(b => b.classList.toggle('on', b.dataset.r === top || (top === 'album' && b.dataset.r === 'albums') || (top === 'artist' && b.dataset.r === 'artists') || (top === 'playlist' && b.dataset.r === 'playlists')));
+  $$('#sidePlaylists .nav-i').forEach(b => b.classList.toggle('on', r === 'playlist:' + b.dataset.id));
+  const tabOf = { home: 'home', search: 'search', radio: 'radio', settings: 'settings', streaming: 'settings' };
+  $$('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.r === (tabOf[top] || (top === 'home' ? 'home' : 'library'))));
+  const arg = r.slice(top.length + 1);
+  switch (top) {
+    case 'home': V.renderHome(); break;
+    case 'library': V.renderLibrary(); break;
+    case 'songs': V.renderSongs('Lagu'); break;
+    case 'search': V.renderSongs('Cari'); mobileSearch(); break;
+    case 'albums': V.renderAlbums(); break;
+    case 'album': V.renderAlbum(arg); break;
+    case 'artists': V.renderArtists(); break;
+    case 'artist': V.renderArtist(arg); break;
+    case 'playlists': V.renderPlaylists(); break;
+    case 'playlist': V.renderPlaylist(arg); break;
+    case 'favorites': V.renderFavorites(); break;
+    case 'recent': V.renderRecent(); break;
+    case 'radio': V.renderRadio(); break;
+    case 'streaming': V.renderStreaming(); break;
+    case 'settings': V.renderSettings(); break;
+    case 'duplicates': V.renderDuplicates(); break;
+    case 'broken': V.renderBroken(); break;
+    default: V.renderHome();
+  }
+  if (stack.length && !['home', 'library', 'search', 'radio', 'settings', 'songs', 'albums', 'artists', 'playlists', 'favorites', 'recent', 'streaming'].includes(top)) $('#backBtn').hidden = false;
+}
+A.refresh = () => { const y = $('#scroll').scrollTop; render(); $('#scroll').scrollTop = y; };
+let refreshT; const softRefresh = () => { clearTimeout(refreshT); refreshT = setTimeout(() => { if (!['settings', 'radio'].includes(A.route) && !document.querySelector('.sheet-root.open')) A.refresh(); }, 250); };
+
+function mobileSearch() {
+  const box = document.createElement('label'); box.className = 'search'; box.style.marginBottom = '10px';
+  box.innerHTML = `${icon('search')}<input type="search" placeholder="Cari lagu, album, artis" value="${esc(A.searchQ || '')}" autocomplete="off">`;
+  $('#view').prepend(box);
+  const inp = box.querySelector('input'); inp.oninput = () => { A.searchQ = inp.value; $('#search').value = inp.value; A.applySearch && A.applySearch(); };
+  if (!A.searchQ) setTimeout(() => inp.focus(), 50);
+}
+
+function buildNav() {
+  $('#nav').innerHTML = NAV.map(([r, ic, n]) => `<button class="nav-i" data-r="${r}">${icon(ic)}<span>${n}</span></button>`).join('');
+  $('#nav').onclick = (e) => { const b = e.target.closest('[data-r]'); if (b) A.go(b.dataset.r); };
+  $('#tabbar').innerHTML = TABS.map(([r, ic, n]) => `<button data-r="${r}">${icon(ic)}<span>${n}</span></button>`).join('');
+  $('#tabbar').onclick = (e) => { const b = e.target.closest('[data-r]'); if (b) A.go(b.dataset.r); };
+  $('#newPlaylist').innerHTML = icon('plus');
+  $('#newPlaylist').onclick = () => A.action('new-playlist');
+  $('#backBtn').innerHTML = icon('back'); $('#backBtn').onclick = back;
+  buildSidePlaylists();
+}
+function buildSidePlaylists() {
+  $('#sidePlaylists').innerHTML = playlists.list().map(p => `<button class="nav-i" data-id="${esc(p.id)}">${icon('playlist')}<span>${esc(p.name)}</span></button>`).join('') || '<span class="faint" style="font-size:12.5px;padding:6px 10px">Belum ada playlist</span>';
+  $('#sidePlaylists').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) A.go('playlist:' + b.dataset.id); };
+}
+
+// ---------------------------------------------------------------- aksi
+A.action = async (act, arg) => {
+  try {
+    switch (act) {
+      case 'folder': { const before = library.list().length; await library.addFolder(); toast(`${library.list().length - before} lagu ditambahkan`); break; }
+      case 'files': { if (caps.fileHandles) { const n = await library.addFileHandles(); toast(`${n} lagu ditambahkan`); } else A.action('import'); break; }
+      case 'import': { const files = await pickFile('audio/*,.mp3,.m4a,.aac,.flac,.wav,.aif,.aiff,.ogg,.opus', true); if (!files.length) return; requestPersistence(); const n = await library.importFiles(files); toast(n ? `${n} lagu diimpor` : 'Tidak ada lagu baru'); break; }
+      case 'rescan': { const f = library.folders.get(arg); const n = await library.scanFolder(f); toast(n ? `${n} lagu baru ditemukan` : 'Pustaka sudah terbaru'); break; }
+      case 'rescan-all': { for (const f of library.folders.values()) await library.scanFolder(f); toast('Pemindaian selesai'); break; }
+      case 'radio': A.go('radio'); break;
+      case 'shuffle': { const ids = library.list().filter(t => !t.broken && !t.missing).map(t => t.id); if (!ids.length) return toast('Pustaka masih kosong'); A.player.setShuffle(true); A.player.playTracks(ids, Math.floor(Math.random() * ids.length)); break; }
+      case 'resume': A.player.toggle(); break;
+      case 'new-playlist': { const n = await ask('Nama playlist baru', { placeholder: 'mis. Perjalanan Pagi' }); if (n) { const p = await playlists.create(n); A.go('playlist:' + p.id); } break; }
+      case 'import-m3u': { const [f] = await pickFile('.m3u,.m3u8,audio/x-mpegurl'); if (!f) return; const r = await playlists.fromM3U(await f.text(), f.name.replace(/\.m3u8?$/i, '')); toast(`${r.matched} lagu cocok${r.missing ? `, ${r.missing} tidak ditemukan di pustaka` : ''}`); A.go('playlist:' + r.playlist.id); break; }
+      case 'eq': V.eqSheet(); break;
+      case 'install': if (A.installPrompt) { A.installPrompt.prompt(); const r = await A.installPrompt.userChoice; if (r.outcome === 'accepted') { A.installPrompt = null; updateInstallBtn(); } } else installHelp(); break;
+      case 'shortcuts': V.shortcutsSheet(); break;
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') return; // pengguna menutup pemilih file
+    console.error(err); toast(err && err.message ? 'Gagal: ' + err.message : 'Terjadi kesalahan');
+  }
+};
+A.toggleFav = async (t) => { await library.update(t.id, { favorite: !t.favorite }); updateBar(); toast(t.favorite ? 'Ditambahkan ke favorit' : 'Dihapus dari favorit'); };
+
+// ---------------------------------------------------------------- pengaturan
+let saveT;
+A.save = () => { clearTimeout(saveT); saveT = setTimeout(() => kv.set('settings', { ...A.settings }), 250); };
+A.applyTheme = () => {
+  const t = A.settings.theme === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : A.settings.theme;
+  document.documentElement.dataset.theme = t;
+};
+matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => A.applyTheme());
+
+// ---------------------------------------------------------------- pemutar bawah
+const pIcon = (playing) => icon(playing ? 'pause' : 'play');
+function setRange(el, v) { el.value = v; el.style.setProperty('--p', (v / el.max * 100) + '%'); }
+let seeking = false;
+function updateTime() {
+  const e = A.engine; const radio = A.player.mode === 'radio';
+  const d = radio ? 0 : (e.duration || A.player.track?.duration || 0); const c = radio ? 0 : (A.player.track && e.el.src ? e.currentTime : (A.player.resumeAt || 0));
+  if (!seeking) { const v = d ? Math.round(c / d * 1000) : 0; setRange($('#seek'), v); setRange($('#npSeek'), v); }
+  $('#tCur').textContent = $('#npCur').textContent = radio ? 'LIVE' : fmtTime(c);
+  $('#tDur').textContent = $('#npDur').textContent = radio ? '' : fmtTime(d);
+  $('#thinBar').style.width = d ? (c / d * 100) + '%' : '0';
+  if (A.player.lyrics?.synced && !$('#np').hidden) highlightLyric(c);
+  miniUpdate();
+}
+async function updateBar() {
+  const p = A.player, t = p.track, st = p.station;
+  const title = t ? t.title : st ? st.name : 'Belum ada lagu';
+  const sub = t ? t.artist : st ? 'Radio Internet · siaran langsung' : 'Pilih lagu untuk diputar';
+  $('#plTitle').textContent = $('#npTitle').textContent = $('#immTitle').textContent = title;
+  $('#plArtist').textContent = $('#npArtist').textContent = $('#immArtist').textContent = sub;
+  $('#npAlbum').textContent = t ? `${t.album}${t.year ? ' · ' + t.year : ''}` : '';
+  const art = t ? await library.artUrl(t) : st?.art || null;
+  for (const el of [$('#plArt'), $('#npArt')]) { el.style.backgroundImage = art ? `url("${art}")` : ''; el.classList.toggle('has-art', !!art); if (!el.innerHTML) el.innerHTML = icon(st ? 'radio' : 'song'); }
+  $('#npBg').style.backgroundImage = art ? `url("${art}")` : 'radial-gradient(circle at 30% 30%,#6b4cff,transparent 60%),radial-gradient(circle at 70% 70%,#d9b56a,transparent 60%)';
+  const pal = A.settings.visTheme === 'art' || A.settings.visMode === 'artwork' ? await paletteFromUrl(art) : null;
+  A.vis.forEach(v => v.setArt(art, pal));
+  const fav = !!t?.favorite;
+  for (const b of [$('#plFav'), $('#npFav')]) { b.innerHTML = icon(fav ? 'heart' : 'heartO'); b.classList.toggle('on', fav); b.hidden = !t; }
+  const chip = $('#qualityChip');
+  if (t && t.tech?.codec) { chip.hidden = false; chip.innerHTML = (isHiRes(t.tech) ? '<i class="hires">HI-RES</i>' : '') + esc(shortTech(t.tech)); chip.classList.toggle('gold', isHiRes(t.tech)); }
+  else chip.hidden = true;
+  $('#npTech').innerHTML = t ? [isHiRes(t.tech) ? '<span class="chip gold">Hi-Res Lossless</span>' : t.tech?.lossless ? '<span class="chip">Lossless</span>' : '', t.tech ? `<span class="chip">${esc(techLabel(t.tech))}</span>` : ''].join('') : st ? '<span class="chip">Siaran langsung</span>' : '';
+  $('#npSrc').textContent = st ? 'Radio Internet' : t ? `Dari ${A.player.queue.length} lagu dalam antrean` : 'Sedang diputar';
+  updateStatus(); updateTime(); miniUpdate(true);
+  if (!$('#np').hidden) renderNpPanel();
+}
+const shortTech = (x) => x.lossless && x.bitDepth && x.sampleRate ? `${formatName(x)} ${x.bitDepth}/${+(x.sampleRate / 1000).toFixed(1)}` : `${formatName(x)}${x.bitrate ? ' ' + x.bitrate + 'k' : ''}`;
+function updateStatus() {
+  const p = A.player, playing = p.playing;
+  for (const b of [$('#btnPlay'), $('#npPlay'), $('#immPlay')]) b.innerHTML = pIcon(playing);
+  const sh = A.settings.shuffle, rp = A.settings.repeat;
+  for (const b of [$('#btnShuffle'), $('#npShuffle')]) { b.classList.toggle('on', sh); }
+  for (const [b, one] of [[$('#btnRepeat'), $('#rep1')], [$('#npRepeat'), $('#npRep1')]]) { b.classList.toggle('on', rp !== 'off'); one.textContent = rp === 'one' ? '1' : ''; b.title = { off: 'Ulangi: mati', all: 'Ulangi: semua', one: 'Ulangi: satu lagu' }[rp]; }
+  const radio = p.mode === 'radio';
+  for (const id of ['btnPrev', 'btnNext', 'npPrev', 'npNext', 'btnShuffle', 'btnRepeat', 'npShuffle', 'npRepeat', 'immPrev', 'immNext']) $('#' + id).disabled = radio;
+  $('#seek').disabled = $('#npSeek').disabled = radio;
+  $('#btnMute').innerHTML = icon(A.engine.muted || A.engine.volume === 0 ? 'mute' : 'volume');
+  if (A.route !== 'settings') $$('.trow').forEach(r => { const cur = p.track && r.dataset.id === p.track.id; r.classList.toggle('playing', !!cur); const n = r.querySelector('.num:not(.drag)'); if (n) n.innerHTML = cur && playing ? icon('visual') : (+r.dataset.i + 1); });
+  miniUpdate(true);
+}
+
+function bindBar() {
+  const p = A.player, e = A.engine;
+  $('#btnPlay').onclick = $('#npPlay').onclick = $('#immPlay').onclick = () => p.toggle();
+  $('#btnNext').onclick = $('#npNext').onclick = $('#immNext').onclick = () => p.next();
+  $('#btnPrev').onclick = $('#npPrev').onclick = $('#immPrev').onclick = () => p.prev();
+  $('#btnShuffle').onclick = $('#npShuffle').onclick = () => { p.setShuffle(!A.settings.shuffle); A.save(); toast(A.settings.shuffle ? 'Acak aktif' : 'Acak mati'); };
+  $('#btnRepeat').onclick = $('#npRepeat').onclick = () => { const n = { off: 'all', all: 'one', one: 'off' }[A.settings.repeat]; p.setRepeat(n); A.save(); toast({ off: 'Ulangi mati', all: 'Ulangi semua', one: 'Ulangi satu lagu' }[n]); };
+  for (const id of ['btnShuffle', 'npShuffle']) $('#' + id).innerHTML = icon('shuffle');
+  for (const id of ['btnRepeat', 'npRepeat']) $('#' + id).insertAdjacentHTML('afterbegin', icon('repeat'));
+  $('#btnPrev').innerHTML = $('#npPrev').innerHTML = $('#immPrev').innerHTML = icon('prev');
+  $('#btnNext').innerHTML = $('#npNext').innerHTML = $('#immNext').innerHTML = icon('next');
+  $('#btnQueue').innerHTML = icon('queue'); $('#btnQueue').onclick = queueSheet;
+  $('#btnLyrics').innerHTML = icon('lyrics'); $('#btnLyrics').onclick = () => openNP('lyrics');
+  $('#btnEQ').innerHTML = icon('eq'); $('#btnEQ').onclick = () => V.eqSheet();
+  $('#btnMini').innerHTML = icon('mini'); $('#btnMini').onclick = openMini;
+  $('#btnImm').innerHTML = icon('expand'); $('#btnImm').onclick = openImm;
+  $('#plArt').onclick = $('#plMeta').onclick = () => openNP();
+  $('#plFav').onclick = $('#npFav').onclick = () => p.track && A.toggleFav(p.track);
+  $('#qualityChip').onclick = () => openNP('details');
+  // HP: ketuk bilah pemutar membuka Now Playing
+  $('#player').addEventListener('click', (ev) => { if (innerWidth <= 820 && !ev.target.closest('button,input')) openNP(); });
+  const seekEl = (el) => {
+    el.addEventListener('input', () => { seeking = true; const d = e.duration || 0; el.style.setProperty('--p', (el.value / 10) + '%'); $('#tCur').textContent = $('#npCur').textContent = fmtTime(el.value / 1000 * d); });
+    el.addEventListener('change', () => { const d = e.duration || 0; if (A.player.track && !e.el.src) { A.player.resumeAt = el.value / 1000 * (A.player.track.duration || 0); } else p.seek(el.value / 1000 * d); seeking = false; });
+  };
+  seekEl($('#seek')); seekEl($('#npSeek'));
+  const vol = $('#vol'); setRange(vol, Math.round(A.settings.volume * 100));
+  vol.oninput = () => { e.setMuted(false); e.setVolume(vol.value / 100); A.settings.volume = e.volume; A.settings.muted = false; setRange(vol, vol.value); updateStatus(); A.save(); };
+  $('#btnMute').onclick = () => { e.setMuted(!e.muted); A.settings.muted = e.muted; updateStatus(); A.save(); };
+}
+
+// ---------------------------------------------------------------- antrean
+function queueHTML() {
+  const q = A.player.queue;
+  if (!q.length) return `<div class="empty" style="padding:30px">${icon('queue')}<b>Antrean kosong</b>Putar lagu, album, atau playlist untuk mengisi antrean.</div>`;
+  const ci = q.currentIndex;
+  return `<div class="row-end" style="margin:0 0 8px;justify-content:space-between"><span class="muted" style="font-size:13px">${q.length} lagu${A.settings.shuffle ? ' · urutan putar diacak' : ''}</span><button class="btn sm" data-qclear>Kosongkan</button></div><div class="qlist">` +
+    q.entries.map((en, i) => { const t = library.get(en.id); if (!t) return ''; return `<div class="qrow ${i === ci ? 'cur' : ''}" data-index="${i}"><span class="icon-btn sm drag" aria-label="Geser">${icon('drag')}</span><div class="art" data-art="${esc(t.id)}">${icon('song')}</div><div class="t-text" data-qplay="${i}" style="cursor:pointer"><span class="t-title"><span>${esc(t.title)}</span></span><span class="t-sub">${esc(t.artist)}</span></div><span class="t-dur">${fmtTime(t.duration)}</span><button class="icon-btn sm" data-qrm="${i}" aria-label="Hapus dari antrean">${icon('close')}</button></div>`; }).join('') + '</div>';
+}
+function bindQueue(root, rerender) {
+  fillArt(root);
+  const list = root.querySelector('.qlist');
+  if (list) sortable(list, (from, to) => { A.player.queue.move(from, to); A.player.emit('queue'); rerender(); });
+  root.onclick = (ev) => {
+    const pl = ev.target.closest('[data-qplay]'); if (pl) { A.player.jump(+pl.dataset.qplay); return; }
+    const rm = ev.target.closest('[data-qrm]'); if (rm) { const i = +rm.dataset.qrm; const wasCur = i === A.player.queue.currentIndex; A.player.queue.remove(i); if (wasCur) A.player.loadCurrent(A.player.playing); A.player.emit('queue'); rerender(); return; }
+    if (ev.target.closest('[data-qclear]')) { A.player.queue.clear(); A.engine.pause(); A.player.track = null; A.player.emit('queue'); A.player.emit('track', null); rerender(); }
+  };
+}
+let queueSheetRef = null;
+function queueSheet() {
+  const s = sheet(queueHTML(), { title: 'Antrean', onClose: () => (queueSheetRef = null) });
+  queueSheetRef = () => { s.body.innerHTML = queueHTML(); bindQueue(s.body, queueSheetRef); };
+  bindQueue(s.body, queueSheetRef);
+}
+
+// ---------------------------------------------------------------- Now Playing
+let npTab = 'lyrics';
+function openNP(tab) {
+  if (tab) npTab = tab;
+  $('#np').hidden = false; $$('#npTabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === npTab));
+  renderNpPanel(); A.vis[0].start(); A.vis[0].resize();
+  history.pushState({ np: 1 }, '');
+}
+function closeNP() { if ($('#np').hidden) return; $('#np').hidden = true; A.vis[0].stop(); }
+function renderNpPanel() {
+  const panel = $('#npPanel'); const p = A.player;
+  if (npTab === 'queue') { panel.innerHTML = queueHTML(); bindQueue(panel, renderNpPanel); return; }
+  if (npTab === 'details') {
+    const t = p.track; const out = A.engine.outputInfo();
+    panel.innerHTML = t ? `<dl class="kv">${[['Format', techLabel(t.tech)], ['Kontainer', t.tech?.container], ['Lossless', t.tech?.lossless == null ? null : t.tech.lossless ? 'Ya' : 'Tidak'], ['Bitrate', t.tech?.bitrate ? t.tech.bitrate + ' kbps' : null], ['Diputar', (t.playCount || 0) + ' kali'], ['Rating', t.rating ? '★'.repeat(t.rating) : '—'], ['Genre', t.genre]].filter(([, v]) => v != null && v !== '').map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+      <div class="report"><b style="color:var(--text)">Profil: ${esc(({ adaptive: 'Adaptive', standard: 'Standard', high: 'High Quality', audiophile: 'Audiophile' })[A.settings.profile])}</b><ul>${A.engine.processingReport(t).map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>
+      <div class="row-end" style="justify-content:flex-start"><button class="btn sm" id="npInfo">${icon('info')}Info lengkap</button><button class="btn sm" id="npAddPl">${icon('playlist')}Tambah ke playlist</button></div>`
+      : p.station ? `<div class="report"><ul>${A.engine.processingReport(null).map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>` : '<p class="muted">Belum ada lagu.</p>';
+    const i = $('#npInfo'); if (i) i.onclick = () => V.infoSheet(t);
+    const a = $('#npAddPl'); if (a) a.onclick = () => V.addToPlaylist([t.id]);
+    return;
+  }
+  const L = p.lyrics;
+  if (!L || !L.lines.length) { panel.innerHTML = `<div class="empty" style="padding:40px 10px">${icon('lyrics')}<b>Lirik tidak tersedia</b>Lirik ditampilkan bila tersimpan di dalam file lagu, atau ada file <b>.lrc</b> dengan nama yang sama di folder lagu.</div>`; return; }
+  panel.innerHTML = `<div class="lyrics ${L.synced ? '' : 'plain'}">${L.lines.map((l, i) => `<p data-l="${i}" ${L.synced ? `data-t="${l.t}" style="cursor:pointer"` : ''}>${esc(l.text) || '&nbsp;'}</p>`).join('')}</div>`;
+  if (L.synced) panel.querySelector('.lyrics').onclick = (ev) => { const x = ev.target.closest('[data-t]'); if (x) p.seek(+x.dataset.t); };
+  lastLyric = -1;
+}
+let lastLyric = -1;
+function highlightLyric(t) {
+  if (npTab !== 'lyrics') return;
+  const L = A.player.lyrics; let idx = -1;
+  for (let i = 0; i < L.lines.length; i++) { if (L.lines[i].t <= t + 0.25) idx = i; else break; }
+  if (idx === lastLyric) return; lastLyric = idx;
+  $$('#npPanel .lyrics p').forEach((el, i) => el.classList.toggle('on', i === idx));
+  const el = $(`#npPanel .lyrics p[data-l="${idx}"]`); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+function bindNP() {
+  $('#npClose').innerHTML = icon('down'); $('#npClose').onclick = () => history.back();
+  $('#npMore').innerHTML = icon('more');
+  $('#npMore').onclick = (ev) => { const t = A.player.track; if (t) V.trackMenu(ev.currentTarget, t, [], 0); };
+  $('#npTabs').onclick = (ev) => { const b = ev.target.closest('[data-tab]'); if (!b) return; npTab = b.dataset.tab; $$('#npTabs button').forEach(x => x.classList.toggle('on', x === b)); renderNpPanel(); };
+  $('#npEQ').innerHTML = icon('eq') + 'Equalizer'; $('#npEQ').onclick = () => V.eqSheet();
+  $('#npVis').innerHTML = icon('visual') + 'Visual'; $('#npVis').onclick = (ev) => visMenu(ev.currentTarget);
+  $('#npImm').innerHTML = icon('expand') + 'Immersive'; $('#npImm').onclick = openImm;
+  $('#npSleep').innerHTML = icon('timer') + 'Timer tidur'; $('#npSleep').onclick = (ev) => menu(ev.currentTarget, [['Mati', 0], ['15 menit', 15], ['30 menit', 30], ['45 menit', 45], ['60 menit', 60], ['Akhir lagu ini', 'end']].map(([n, v]) => ({ label: n, icon: 'timer', action: () => { A.player.setSleep(v); toast(v ? 'Timer tidur: ' + V.sleepText() : 'Timer tidur mati'); } })));
+  window.addEventListener('popstate', () => { if (!$('#imm').hidden) closeImm(); else if (!$('#np').hidden) closeNP(); });
+  A.vis[0].onStatus = (n) => ($('#npVisNote').textContent = n);
+}
+function visMenu(anchor) {
+  const modes = [['auto', 'Otomatis'], ['spectrum', 'Dynamic Spectrum'], ['waveform', 'Audio Waveform'], ['ambient', 'Ambient Aurora'], ['artwork', 'Album Art Reactive'], ['off', 'Mati']];
+  menu(anchor, modes.map(([v, n]) => ({ label: (A.settings.visMode === v ? '✓ ' : '') + n, icon: 'visual', action: async () => { A.settings.visMode = v; A.save(); if (v === 'artwork') updateBar(); $('#immMode').textContent = 'Visual: ' + n; } })));
+}
+
+// ---------------------------------------------------------------- Immersive
+let idleT;
+function openImm() {
+  $('#imm').hidden = false; A.vis[1].start(); A.vis[1].resize();
+  if (A.settings.immFullscreen !== false && document.documentElement.requestFullscreen && !env.iOS) $('#imm').requestFullscreen().catch(() => {});
+  history.pushState({ imm: 1 }, ''); poke();
+}
+function closeImm() { $('#imm').hidden = true; A.vis[1].stop(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+function poke() { $('#immUi').classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => $('#immUi').classList.add('idle'), 3000); }
+function bindImm() {
+  $('#immClose').innerHTML = icon('close'); $('#immClose').onclick = () => history.back();
+  const names = { auto: 'Otomatis', spectrum: 'Dynamic Spectrum', waveform: 'Audio Waveform', ambient: 'Ambient Aurora', artwork: 'Album Art Reactive', off: 'Mati' };
+  $('#immMode').textContent = 'Visual: ' + names[A.settings.visMode];
+  $('#immMode').onclick = (ev) => visMenu(ev.currentTarget);
+  $('#imm').addEventListener('pointermove', poke); $('#imm').addEventListener('click', poke);
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !$('#imm').hidden && A.settings.immFullscreen !== false && !env.iOS) history.back(); });
+  A.vis[1].onStatus = (n) => ($('#immNote').textContent = n);
+}
+
+// ---------------------------------------------------------------- Mini Player (jendela mengambang, selalu di atas)
+let miniWin = null;
+async function openMini() {
+  if (!('documentPictureInPicture' in window)) { toast('Mini player mengambang hanya tersedia di Chrome/Edge desktop versi terbaru.'); return; }
+  if (miniWin) { miniWin.focus(); return; }
+  try {
+    miniWin = await documentPictureInPicture.requestWindow({ width: 360, height: 132 });
+    const d = miniWin.document;
+    d.documentElement.dataset.theme = document.documentElement.dataset.theme;
+    [...document.styleSheets].forEach(ss => { try { const st = d.createElement('style'); st.textContent = [...ss.cssRules].map(r => r.cssText).join('\n'); d.head.appendChild(st); } catch (e) {} });
+    const st = d.createElement('style'); st.textContent = `body{overflow:hidden;background:var(--bg2)}.mini{display:flex;gap:12px;align-items:center;padding:12px;height:100vh}.mini .art{width:88px;height:88px;border-radius:12px}.mini .m{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.mini b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mini span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mini .c{display:flex;gap:4px;align-items:center}.mini .bar{height:3px;border-radius:3px;background:var(--line2);overflow:hidden}.mini .bar i{display:block;height:100%;background:var(--gold);width:0}@media (max-height:100px){.mini .art{width:56px;height:56px}}`;
+    d.head.appendChild(st);
+    d.body.innerHTML = `<div class="mini"><div class="art" id="mArt">${icon('song')}</div><div class="m"><b id="mT"></b><span id="mA"></span><div class="bar"><i id="mBar"></i></div><div class="c"><button class="icon-btn" id="mPrev">${icon('prev')}</button><button class="play-btn" id="mPlay"></button><button class="icon-btn" id="mNext">${icon('next')}</button></div></div></div>`;
+    d.getElementById('mPlay').onclick = () => A.player.toggle(); d.getElementById('mNext').onclick = () => A.player.next(); d.getElementById('mPrev').onclick = () => A.player.prev();
+    miniWin.addEventListener('pagehide', () => { miniWin = null; });
+    miniUpdate(true);
+  } catch (e) { miniWin = null; toast('Mini player tidak dapat dibuka: ' + e.message); }
+}
+async function miniUpdate(full = false) {
+  if (!miniWin) return; const d = miniWin.document; const p = A.player, t = p.track;
+  const e = A.engine; const dur = e.duration || 0;
+  d.getElementById('mBar').style.width = dur && p.mode === 'local' ? (e.currentTime / dur * 100) + '%' : '0';
+  if (!full) return;
+  d.getElementById('mT').textContent = t ? t.title : p.station?.name || 'Queen Aurora';
+  d.getElementById('mA').textContent = t ? t.artist : p.station ? 'Radio Internet' : '';
+  d.getElementById('mPlay').innerHTML = pIcon(p.playing);
+  const art = t ? await library.artUrl(t) : p.station?.art; const el = d.getElementById('mArt');
+  el.style.backgroundImage = art ? `url("${art}")` : ''; el.classList.toggle('has-art', !!art);
+}
+
+// ---------------------------------------------------------------- pintasan keyboard
+function bindKeys() {
+  document.addEventListener('keydown', (ev) => {
+    if (ev.target.closest('input:not([type=range]),textarea,select,[contenteditable]') || ev.metaKey || ev.ctrlKey || ev.altKey) {
+      if (ev.key === 'Escape' && ev.target.id === 'search') { ev.target.value = ''; A.searchQ = ''; A.applySearch && A.applySearch(); ev.target.blur(); }
+      return;
+    }
+    if ($('#sheet').classList.contains('open') && ev.key !== ' ') return;
+    const p = A.player, e = A.engine, k = ev.key;
+    const doit = (fn) => { ev.preventDefault(); fn(); };
+    if (k === ' ') doit(() => p.toggle());
+    else if (k === 'ArrowRight') doit(() => ev.shiftKey ? p.next() : p.seekBy(10));
+    else if (k === 'ArrowLeft') doit(() => ev.shiftKey ? p.prev() : p.seekBy(-10));
+    else if (k === 'ArrowUp') doit(() => { e.setVolume(e.volume + 0.05); A.settings.volume = e.volume; setRange($('#vol'), Math.round(e.volume * 100)); A.save(); });
+    else if (k === 'ArrowDown') doit(() => { e.setVolume(e.volume - 0.05); A.settings.volume = e.volume; setRange($('#vol'), Math.round(e.volume * 100)); A.save(); });
+    else if (/^[nN]$/.test(k)) p.next(); else if (/^[pP]$/.test(k)) p.prev();
+    else if (/^[sS]$/.test(k)) $('#btnShuffle').click(); else if (/^[rR]$/.test(k)) $('#btnRepeat').click();
+    else if (/^[mM]$/.test(k)) $('#btnMute').click(); else if (/^[lL]$/.test(k)) p.track && A.toggleFav(p.track);
+    else if (/^[qQ]$/.test(k)) queueSheet(); else if (/^[eE]$/.test(k)) V.eqSheet();
+    else if (/^[fF]$/.test(k)) ($('#imm').hidden ? openImm() : history.back());
+    else if (k === '/') doit(() => { if (innerWidth > 820) $('#search').focus(); else A.go('search'); });
+    else if (k === '?') V.shortcutsSheet();
+    else if (k === 'Escape') { if (!$('#imm').hidden || !$('#np').hidden) history.back(); }
+  });
+}
+
+// ---------------------------------------------------------------- izin folder, instalasi, pembaruan
+async function checkPermissions() {
+  if (!caps.folderAccess || !library.folders.size) return;
+  const need = await library.foldersNeedingPermission();
+  const b = $('#banner');
+  if (!need.length) { b.hidden = true; return; }
+  b.hidden = false;
+  b.innerHTML = `${icon('folder')}<span>Izinkan Queen Aurora membaca folder musik Anda (${need.map(f => esc(f.name)).join(', ')}) untuk sesi ini.</span><button class="btn sm primary" id="grant">Izinkan</button>`;
+  $('#grant').onclick = async () => {
+    for (const f of need) await library.folderPermission(f, true);
+    b.hidden = true;
+    for (const f of need) if ((await library.folderPermission(f)) === 'granted') library.scanFolder(f).catch(() => {});
+    if (A.player.track && !A.engine.el.src) A.player.loadCurrent(false, A.player.resumeAt || 0);
+  };
+}
+function updateInstallBtn() {
+  const b = $('#installBtn'); const show = !A.installed && (A.installPrompt || env.iOS);
+  b.hidden = !show; b.innerHTML = icon('install') + 'Instal aplikasi'; b.onclick = () => A.action('install');
+}
+function installHelp() {
+  sheet(env.iOS ? `<ol style="line-height:1.9;padding-left:20px"><li>Buka alamat aplikasi ini di <b>Safari</b>.</li><li>Ketuk tombol <b>Bagikan</b> (kotak dengan panah ke atas).</li><li>Pilih <b>Tambah ke Layar Utama</b>, lalu <b>Tambah</b>.</li></ol>`
+    : `<p>Di Chrome atau Edge: klik ikon <b>Instal</b> di ujung kanan bilah alamat, atau menu ⋮ → <b>Simpan dan bagikan</b> → <b>Instal Queen Aurora</b>.</p><p class="muted">Di Android: menu ⋮ → <b>Instal aplikasi</b> / <b>Tambahkan ke layar utama</b>.</p>`, { title: 'Instal Queen Aurora' });
+}
+function registerSW() {
+  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    const notify = (w) => w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w); });
+    if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+    reg.addEventListener('updatefound', () => notify(reg.installing));
+    setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
+  }).catch((e) => console.warn('SW', e));
+  // muat ulang hanya saat versi baru menggantikan versi lama (bukan pada kunjungan pertama)
+  const hadController = !!navigator.serviceWorker.controller; let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloading) { reloading = true; location.reload(); } });
+}
+function showUpdate(w) {
+  const b = $('#banner'); b.hidden = false;
+  b.innerHTML = `${icon('refresh')}<span>Versi baru Queen Aurora tersedia.</span><button class="btn sm primary" id="upd">Perbarui</button>`;
+  $('#upd').onclick = () => { A.player.saveState(); w.postMessage('skip-waiting'); };
+}
+
+// ---------------------------------------------------------------- mulai
+async function boot() {
+  await openDB();
+  A.settings = { ...DEFAULTS, ...(await kv.get('settings', {})) };
+  A.applyTheme();
+  A.engine = new AudioEngine(A.settings);
+  A.engine.setVolume(A.settings.volume); A.engine.setMuted(!!A.settings.muted);
+  A.player = new Player(A.engine, A.settings);
+  A.vis = [new Visualizer($('#npCanvas'), A.engine, A.settings), new Visualizer($('#immCanvas'), A.engine, A.settings)];
+  A.installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  buildNav(); bindBar(); bindNP(); bindImm(); bindKeys();
+  await Promise.all([library.load(), playlists.load()]);
+  await A.player.restore();
+
+  // peristiwa
+  const P = A.player;
+  P.addEventListener('track', () => updateBar());
+  P.addEventListener('status', updateStatus);
+  P.addEventListener('time', updateTime);
+  P.addEventListener('queue', () => { if (queueSheetRef) queueSheetRef(); if (!$('#np').hidden && npTab === 'queue') renderNpPanel(); });
+  P.addEventListener('toast', (e) => toast(e.detail, 4500));
+  P.addEventListener('lyrics', () => { if (!$('#np').hidden && npTab === 'lyrics') renderNpPanel(); });
+  P.addEventListener('needs-permission', () => { checkPermissions(); toast('Klik "Izinkan" agar lagu dari folder bisa diputar.'); });
+  P.addEventListener('radio-error', () => toast('Siaran radio tidak dapat diputar. Periksa alamat stream atau koneksi internet.', 5000));
+  P.addEventListener('played', () => { if (A.route === 'recent' || A.route === 'home') softRefresh(); });
+  A.engine.addEventListener('device-lost', () => { toast('Perangkat audio terputus — beralih ke keluaran default.', 4500); A.save(); });
+  A.engine.addEventListener('play-error', (e) => { if (e.detail?.name === 'NotAllowedError') toast('Ketuk tombol putar untuk memulai.'); });
+  A.engine.addEventListener('state', () => { if (!$('#np').hidden && npTab === 'details') renderNpPanel(); });
+  library.addEventListener('change', () => { softRefresh(); buildSidePlaylists(); });
+  library.addEventListener('track', (e) => { if (P.track && e.detail.id === P.track.id) { P.track = e.detail; updateBar(); } });
+  library.addEventListener('scan', (e) => {
+    const b = $('#banner'); const s = e.detail;
+    if (s) { b.hidden = false; b.innerHTML = `${icon('refresh')}<span>${esc(s.label)}${s.total ? ` (${s.done}/${s.total})` : ''}</span>`; }
+    else if (b.textContent.includes('Memindai') || b.textContent.includes('Mengimpor') || b.textContent.includes('Menambahkan')) b.hidden = true;
+  });
+  playlists.addEventListener('change', () => { buildSidePlaylists(); if (A.route.startsWith('playlist')) softRefresh(); });
+
+  // pencarian desktop
+  $('#search').addEventListener('input', (e) => { A.searchQ = e.target.value; if (!['songs', 'search'].includes(A.route.split(':')[0])) A.go('songs'); else A.applySearch && A.applySearch(); });
+
+  // instalasi
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); A.installPrompt = e; updateInstallBtn(); });
+  window.addEventListener('appinstalled', () => { A.installed = true; A.installPrompt = null; updateInstallBtn(); toast('Queen Aurora terpasang'); });
+  updateInstallBtn();
+
+  // buka file audio dari Finder/Explorer ("Buka dengan Queen Aurora")
+  if ('launchQueue' in window) launchQueue.setConsumer(async (lp) => {
+    if (!lp.files || !lp.files.length) return;
+    const before = new Set(library.list().map(t => t.id));
+    await library.ingest(lp.files.map(h => ({ h })), 'handle');
+    const fresh = library.list().filter(t => !before.has(t.id)).map(t => t.id);
+    if (fresh.length) P.playTracks(fresh);
+  });
+
+  render(); updateBar(); updateStatus();
+  checkPermissions();
+  if (new URLSearchParams(location.search).get('aksi') === 'acak') { history.replaceState(null, '', location.pathname); A.action('shuffle'); }
+  // folder dipindai ulang otomatis bila izin masih berlaku (memantau perubahan folder)
+  setTimeout(async () => { for (const f of library.folders.values()) if ((await library.folderPermission(f)) === 'granted') library.scanFolder(f).catch(() => {}); }, 1500);
+  if (library.list().some(t => t.source === 'blob')) requestPersistence();
+  registerSW();
+}
+
+boot().catch((e) => {
+  console.error(e);
+  document.getElementById('view').innerHTML = `<div class="empty"><b>Queen Aurora tidak dapat dimulai</b>${esc(e.message || e)}<br><br>Pastikan aplikasi dibuka melalui alamat https, bukan dari file lokal.</div>`;
+});
