@@ -2,6 +2,26 @@
   "app": "Queen Aurora Music Player",
   "releases": [
     {
+      "version": "1.4.0",
+      "date": "2026-11-28",
+      "title": "Dua bahasa: Indonesia dan Inggris",
+      "items": [
+        "Queen Aurora kini tersedia dalam bahasa Indonesia dan bahasa Inggris",
+        "Bahasa otomatis mengikuti bahasa HP atau laptop; bahasa lain memakai bahasa Inggris",
+        "Bahasa bisa diganti kapan saja di Pengaturan → Tampilan → Bahasa",
+        "Catatan pembaruan dan notifikasi juga tampil dalam bahasa Anda"
+      ],
+      "en": {
+        "title": "Two languages: Indonesian and English",
+        "items": [
+          "Queen Aurora is now available in Indonesian and English",
+          "The language follows your phone or computer automatically; other languages use English",
+          "Change the language any time in Settings → Appearance → Language",
+          "Update notes and notifications also appear in your language"
+        ]
+      }
+    },
+    {
       "version": "1.3.2",
       "date": "2026-11-28",
       "title": "Logo baru Queen Aurora",
@@ -9,7 +29,15 @@
         "Logo baru bergaya monokrom: mahkota di atas gelombang suara",
         "Ikon aplikasi, ikon tab browser, dan logo di dalam aplikasi ikut diperbarui",
         "Di iPhone, hapus lalu tambahkan lagi aplikasi ke Layar Utama agar ikon barunya tampil"
-      ]
+      ],
+      "en": {
+        "title": "New Queen Aurora logo",
+        "items": [
+          "New monochrome logo: a crown above a sound wave",
+          "The app icon, browser tab icon, and in-app logo were updated too",
+          "On iPhone, remove the app from the Home Screen and add it again to see the new icon"
+        ]
+      }
     },
     {
       "version": "1.3.1",
@@ -19,7 +47,15 @@
         "Layar Now Playing pas satu layar di semua ukuran HP dan tidak bisa tergeser",
         "Lirik dan Antrean kini tampil di panel yang meluncur dari bawah, tutup dengan menarik ke bawah",
         "Tombol kembali di HP menutup panel terlebih dahulu"
-      ]
+      ],
+      "en": {
+        "title": "Tidier Now Playing on phones",
+        "items": [
+          "Now Playing fits on one screen on every phone size and no longer shifts around",
+          "Lyrics and Queue now open in a panel that slides up from the bottom; drag it down to close",
+          "On phones, the back button closes the panel first"
+        ]
+      }
     },
     {
       "version": "1.3.0",
@@ -31,7 +67,17 @@
         "Catatan \"Apa yang baru\" tampil sekali setelah pembaruan",
         "Riwayat pembaruan dan tombol \"Periksa pembaruan\" di Pengaturan",
         "Notifikasi pembaruan di Android dan Chrome/Edge desktop (bisa diaktifkan di Pengaturan)"
-      ]
+      ],
+      "en": {
+        "title": "Update notices",
+        "items": [
+          "The app tells you when a new version is available, with a list of what changed",
+          "An \"Update now\" button installs the latest version right away",
+          "A \"What's new\" note appears once after each update",
+          "Update history and a \"Check for updates\" button in Settings",
+          "Update notifications on Android and desktop Chrome/Edge (turn them on in Settings)"
+        ]
+      }
     },
     {
       "version": "1.2.1",
@@ -40,7 +86,14 @@
       "items": [
         "Pencarian radio per kata: \"gen fm\" langsung menemukan Gen 98.7 FM Jakarta",
         "Tanda LIVE selalu sesuai dengan stasiun yang sedang diputar"
-      ]
+      ],
+      "en": {
+        "title": "Smarter radio",
+        "items": [
+          "Radio search by word: \"gen fm\" finds Gen 98.7 FM Jakarta right away",
+          "The LIVE badge always matches the station that is playing"
+        ]
+      }
     },
     {
       "version": "1.2.0",
@@ -51,7 +104,16 @@
         "Jelajahi stasiun populer Indonesia dan dunia, serta cari stasiun cukup dengan namanya",
         "Mendukung siaran format HLS (.m3u8)",
         "Tampilan daftar stasiun lebih rapi di HP"
-      ]
+      ],
+      "en": {
+        "title": "New internet radio",
+        "items": [
+          "14 ready-to-play stations: Gen FM, Prambors, Delta FM, Jak FM, I-Radio, Elshinta, BBC World Service, and more",
+          "Browse popular stations in Indonesia and worldwide, and find any station by name",
+          "Supports HLS (.m3u8) streams",
+          "A tidier station list on phones"
+        ]
+      }
     },
     {
       "version": "1.1.0",
@@ -61,7 +123,15 @@
         "Tekan-tahan lagu (HP) atau klik kanan (laptop) untuk memilih banyak lagu",
         "Pilih semua, lalu putar, tambah ke playlist, favorit, atau hapus sekaligus",
         "Lagu dari folder yang dihapus tidak muncul lagi dan bisa ditampilkan kembali"
-      ]
+      ],
+      "en": {
+        "title": "Select mode",
+        "items": [
+          "Long-press a song (phone) or right-click (laptop) to select many songs",
+          "Select all, then play, add to a playlist, favorite, or delete them at once",
+          "Songs removed from a folder stay hidden and can be shown again"
+        ]
+      }
     },
     {
       "version": "1.0.2",
@@ -70,7 +140,14 @@
       "items": [
         "Impor lagu di HP lebih cepat dan tidak macet",
         "Progres impor per lagu dan laporan lagu yang gagal beserta alasannya"
-      ]
+      ],
+      "en": {
+        "title": "More reliable importing on phones",
+        "items": [
+          "Importing songs on phones is faster and no longer gets stuck",
+          "Per-song import progress and a report of failed songs with the reason"
+        ]
+      }
     },
     {
       "version": "1.0.1",
@@ -79,7 +156,14 @@
       "items": [
         "Chrome tidak lagi meminta izin setiap kali lagu berganti",
         "Lagu yang ditambahkan per file bisa dipindah ke folder tanpa kehilangan favorit dan playlist"
-      ]
+      ],
+      "en": {
+        "title": "Allow access just once",
+        "items": [
+          "Chrome no longer asks for permission every time the song changes",
+          "Songs added as single files can be moved to a folder without losing favorites and playlists"
+        ]
+      }
     },
     {
       "version": "1.0.0",
@@ -87,7 +171,13 @@
       "title": "Rilis pertama",
       "items": [
         "Pustaka musik, playlist, equalizer 10 band, visualisasi, Now Playing, dan mini player"
-      ]
+      ],
+      "en": {
+        "title": "First release",
+        "items": [
+          "Music library, playlists, 10-band equalizer, visualizations, Now Playing, and mini player"
+        ]
+      }
     }
   ]
 }
