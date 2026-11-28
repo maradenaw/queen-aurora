@@ -9,9 +9,10 @@ import { Visualizer, paletteFromUrl } from './visualizer.js';
 import { techLabel, isHiRes, formatName } from './metadata.js';
 import * as V from './views.js';
 import * as U from './updates.js';
+import { loadCampaigns } from './board.js';
 import { t as T, translateStatic, LANG } from './i18n.js';
 
-A.version = '1.4.0';
+A.version = '1.5.0';
 const DEFAULTS = {
   theme: 'dark', profile: 'adaptive', minimalPath: true, volume: 0.8, muted: false,
   eqEnabled: false, eq: [...EQ_PRESETS.Flat], preamp: 0, eqPreset: 'Flat', eqCustom: {}, clipGuard: true,
@@ -510,6 +511,7 @@ async function boot() {
   });
 
   render(); updateBar(); updateStatus();
+  loadCampaigns(); // isi papan kampanye terbaru (tanpa menunggu)
   checkPermissions(); checkHandleTracks();
   const newUser = !library.list().length; // dinilai saat aplikasi dibuka
   setTimeout(() => U.whatsNew(newUser), 1200);
