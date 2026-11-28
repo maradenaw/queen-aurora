@@ -94,7 +94,9 @@ class Library extends EventTarget {
     this.scanning.total = found.length;
     const existing = new Map(this.list().filter(t => t.folderId === folder.id).map(t => [t.path, t]));
     const seen = new Set(); let batch = []; let added = 0;
+    const excluded = new Set(folder.excluded || []);
     for (const { path, h } of found) {
+      if (excluded.has(path)) { this.scanning.done++; continue; } // dihapus pengguna dari pustaka
       seen.add(path);
       const id = folder.id + ':' + path;
       const old = existing.get(path);
@@ -114,7 +116,7 @@ class Library extends EventTarget {
       if (batch.length >= 40) { await this.commit(batch); batch = []; this.emit('scan', this.scanning); await idle(); }
     }
     // File yang hilang/dipindah: ditandai, tidak dihapus — playlist tetap utuh.
-    for (const [path, t] of existing) if (!seen.has(path) && !t.missing) { t.missing = true; batch.push(t); }
+    for (const [path, t] of existing) if (!seen.has(path) && !t.missing && !excluded.has(path)) { t.missing = true; batch.push(t); }
     await this.commit(batch);
     folder.lastScan = Date.now(); await db.put('folders', folder);
     this.scanning = null; this.emit('scan', null); this.changed();
@@ -285,14 +287,26 @@ class Library extends EventTarget {
 
   /** Hapus dari pustaka saja. File musik asli tidak pernah dihapus. */
   async removeTracks(ids) {
+    const touched = new Set();
     for (const id of ids) {
       const t = this.tracks.get(id); if (!t) continue;
+      if (t.source === 'folder' && this.folders.has(t.folderId)) {
+        const f = this.folders.get(t.folderId); f.excluded = [...new Set([...(f.excluded || []), t.path])]; touched.add(f);
+      }
       if (t.source === 'blob') await db.del('blobs', id);
       if (t.source === 'handle') await db.del('handles', id);
       this.tracks.delete(id);
     }
     await db.delMany('tracks', ids);
+    for (const f of touched) if (this.folders.has(f.id)) await db.put('folders', f);
     this.changed();
+  }
+
+  /** Tampilkan lagi lagu folder yang pernah dihapus dari pustaka. */
+  async unhideFolder(id) {
+    const f = this.folders.get(id); if (!f) return 0;
+    const n = (f.excluded || []).length; f.excluded = []; await db.put('folders', f);
+    await this.scanFolder(f); return n;
   }
 
   // ---------------------------------------------------------------- tampilan pustaka
