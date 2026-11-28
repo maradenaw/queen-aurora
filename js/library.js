@@ -136,25 +136,45 @@ class Library extends EventTarget {
   }
 
   async ingest(items, source) {
+    this.lastFailed = [];
     if (!items.length) return 0;
     this.scanning = { done: 0, total: items.length, label: source === 'blob' ? 'Mengimpor lagu…' : 'Menambahkan lagu…' };
     this.emit('scan', this.scanning);
     const sig = new Set(this.list().map(t => t.name + '|' + t.size));
-    let added = 0, batch = [];
+    let added = 0;
     for (const it of items) {
+      let name = it.f ? it.f.name : '(file)';
       try {
         const file = it.f || await it.h.getFile();
-        if (sig.has(file.name + '|' + file.size)) { this.scanning.done++; continue; }
-        const id = uid();
-        const t = await this.buildTrack(file, { id, source, path: file.name });
-        if (source === 'blob') await db.put('blobs', file.slice(0, file.size, file.type || guessMime(file.name)), id);
-        else await db.put('handles', it.h, id);
-        batch.push(t); added++; sig.add(file.name + '|' + file.size);
-      } catch (e) { console.warn('impor gagal', e); }
+        name = file.name;
+        this.scanning.label = `Mengimpor ${name}`; this.emit('scan', this.scanning);
+        if (!sig.has(file.name + '|' + file.size)) {
+          const id = uid();
+          let src = file;
+          if (source === 'blob') {
+            // HP: baca isi file SEKALI ke memori. Di Android, izin baca file dari pemilih file bisa
+            // kedaluwarsa bila file dibaca berulang kali; salinan di memori selalu bisa dibaca.
+            const bytes = await withTimeout(file.arrayBuffer(), 90000, 'file terlalu lama dibaca');
+            src = new File([bytes], file.name, { type: file.type || guessMime(file.name), lastModified: file.lastModified });
+          }
+          const t = await withTimeout(this.buildTrack(src, { id, source, path: file.name }), 30000, 'membaca info lagu terlalu lama');
+          if (source === 'blob') await db.put('blobs', src, id);
+          else await db.put('handles', it.h, id);
+          await this.commit([t]); // simpan per lagu: lagu yang sudah masuk tidak hilang bila ada yang gagal
+          added++; sig.add(file.name + '|' + file.size);
+        }
+      } catch (e) {
+        console.warn('impor gagal', name, e);
+        const reason = e && e.name === 'QuotaExceededError' ? 'penyimpanan perangkat penuh'
+          : e && e.name === 'NotReadableError' ? 'file tidak dapat dibaca (coba pilih ulang dari penyimpanan internal)'
+          : (e && e.message) || 'tidak diketahui';
+        this.lastFailed.push({ name, reason });
+        if (e && e.name === 'QuotaExceededError') { this.scanning.done = this.scanning.total; break; }
+      }
       this.scanning.done++;
-      if (batch.length >= 20) { await this.commit(batch); batch = []; this.emit('scan', this.scanning); await idle(); }
+      this.emit('scan', this.scanning);
+      await idle();
     }
-    await this.commit(batch);
     this.scanning = null; this.emit('scan', null); this.changed();
     return added;
   }
@@ -315,6 +335,7 @@ class Library extends EventTarget {
 
 export function byDiscTrack(a, b) { return (a.discNo || 1) - (b.discNo || 1) || (a.trackNo || 999) - (b.trackNo || 999) || a.title.localeCompare(b.title, 'id'); }
 const norm = (s) => String(s || '').toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^a-z0-9À-ɏ]+/g, '');
+function withTimeout(p, ms, msg) { let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error(msg)), ms); })]).finally(() => clearTimeout(t)); }
 const idle = () => new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 60 }) : setTimeout(r, 0)));
 function hashBytes(b) { let h = 2166136261 >>> 0; const step = Math.max(1, Math.floor(b.length / 4096)); for (let i = 0; i < b.length; i += step) { h ^= b[i]; h = Math.imul(h, 16777619) >>> 0; } return h.toString(36) + b.length.toString(36); }
 async function resolvePath(root, path, file = true) {
