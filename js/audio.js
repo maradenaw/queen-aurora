@@ -235,15 +235,31 @@ export class AudioEngine extends EventTarget {
   stopLocal() { this.els.forEach(el => el.pause()); }
 
   // ---------------------------------------------------------------- radio
-  playRadio(url) {
-    this.stopLocal(); this.cancelFade();
+  async playRadio(url) {
+    this.stopLocal(); this.cancelFade(); this.stopRadio();
     this.sourceKind = 'radio';
-    this.radioEl.src = url;
     this.applyVolume();
+    const hls = /\.m3u8(\?|$)/i.test(url);
+    // HLS (.m3u8): Safari, Android & Chrome terbaru memutarnya langsung; selain itu memakai hls.js (dimuat hanya saat dibutuhkan)
+    if (hls && !this.radioEl.canPlayType('application/vnd.apple.mpegurl')) {
+      try {
+        await loadHlsJs();
+        if (window.Hls && window.Hls.isSupported()) {
+          this.hls = new window.Hls({ lowLatencyMode: false });
+          this.hls.on(window.Hls.Events.ERROR, (e, d) => { if (d.fatal) this.emit('radio-error'); });
+          this.hls.loadSource(url); this.hls.attachMedia(this.radioEl);
+          this.play(); this.emit('state', this.state()); return;
+        }
+      } catch (e) { this.emit('radio-error'); return; }
+    }
+    this.radioEl.src = url;
     this.play();
     this.emit('state', this.state());
   }
-  stopRadio() { if (this.radioEl.src) { this.radioEl.pause(); this.radioEl.removeAttribute('src'); this.radioEl.load(); } }
+  stopRadio() {
+    if (this.hls) { try { this.hls.destroy(); } catch (e) {} this.hls = null; }
+    if (this.radioEl.src) { this.radioEl.pause(); this.radioEl.removeAttribute('src'); this.radioEl.load(); }
+  }
 
   // ---------------------------------------------------------------- kemampuan per sumber
   capabilities(kind = this.sourceKind) {
@@ -319,6 +335,12 @@ export class AudioEngine extends EventTarget {
     }
     this.emit('devices', list);
   }
+}
+
+let hlsP = null;
+function loadHlsJs() {
+  if (window.Hls) return Promise.resolve();
+  return hlsP ||= new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js'; sc.onload = res; sc.onerror = () => { hlsP = null; rej(new Error('hls.js')); }; document.head.appendChild(sc); });
 }
 
 export const fmtRate = (r) => r ? `${+(r / 1000).toFixed(1)} kHz` : '—';
