@@ -1,4 +1,5 @@
 // Queen Aurora — komponen tampilan bersama
+import { t } from './i18n.js';
 export const A = {}; // diisi app.js: player, engine, settings, vis, go(), save()
 
 export const $ = (s, r = document) => r.querySelector(s);
@@ -9,7 +10,7 @@ export function fmtTime(s) {
   s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`;
 }
-export const fmtLong = (s) => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60); return h ? `${h} jam ${m} mnt` : `${m} mnt`; };
+export const fmtLong = (s) => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60); return h ? t('{h} jam {m} mnt', { h, m }) : t('{m} mnt', { m }); };
 export const fmtBytes = (b) => !b ? '0 B' : b < 1e6 ? (b / 1e3).toFixed(0) + ' KB' : b < 1e9 ? (b / 1e6).toFixed(1) + ' MB' : (b / 1e9).toFixed(2) + ' GB';
 
 const P = {
@@ -77,7 +78,7 @@ export function toast(msg, ms = 3200) {
 export function sheet(html, { title = '', wide = false, onClose } = {}) {
   const root = $('#sheet');
   root.innerHTML = `<div class="sheet-back" data-close></div><div class="sheet ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
-    <div class="sheet-head"><h3>${esc(title)}</h3><button class="icon-btn" data-close aria-label="Tutup">${icon('close')}</button></div>
+    <div class="sheet-head"><h3>${esc(title)}</h3><button class="icon-btn" data-close aria-label="${t('Tutup')}">${icon('close')}</button></div>
     <div class="sheet-body">${html}</div></div>`;
   root.classList.add('open');
   const close = () => { root.classList.remove('open'); root.innerHTML = ''; document.removeEventListener('keydown', key); onClose && onClose(); };
@@ -90,19 +91,19 @@ export function sheet(html, { title = '', wide = false, onClose } = {}) {
 }
 
 /** Kotak isian sederhana (pengganti prompt bawaan). */
-export function ask(title, { value = '', placeholder = '', ok = 'Simpan' } = {}) {
+export function ask(title, { value = '', placeholder = '', ok = t('Simpan') } = {}) {
   return new Promise((resolve) => {
     let done = false;
-    const s = sheet(`<form class="ask"><input class="field" value="${esc(value)}" placeholder="${esc(placeholder)}" required><div class="row-end"><button type="button" class="btn" data-x>Batal</button><button class="btn primary">${esc(ok)}</button></div></form>`, { title, onClose: () => { if (!done) resolve(null); } });
+    const s = sheet(`<form class="ask"><input class="field" value="${esc(value)}" placeholder="${esc(placeholder)}" required><div class="row-end"><button type="button" class="btn" data-x>${t('Batal')}</button><button class="btn primary">${esc(ok)}</button></div></form>`, { title, onClose: () => { if (!done) resolve(null); } });
     const f = s.body.querySelector('form'); const inp = f.querySelector('input'); inp.focus(); inp.select();
     f.addEventListener('submit', (e) => { e.preventDefault(); done = true; s.close(); resolve(inp.value.trim()); });
     f.querySelector('[data-x]').onclick = () => s.close();
   });
 }
-export function confirmBox(title, text, { ok = 'Ya', danger = false } = {}) {
+export function confirmBox(title, text, { ok = t('Ya'), danger = false } = {}) {
   return new Promise((resolve) => {
     let done = false;
-    const s = sheet(`<p class="muted">${esc(text)}</p><div class="row-end"><button class="btn" data-x>Batal</button><button class="btn ${danger ? 'danger' : 'primary'}" data-ok>${esc(ok)}</button></div>`, { title, onClose: () => { if (!done) resolve(false); } });
+    const s = sheet(`<p class="muted">${esc(text)}</p><div class="row-end"><button class="btn" data-x>${t('Batal')}</button><button class="btn ${danger ? 'danger' : 'primary'}" data-ok>${esc(ok)}</button></div>`, { title, onClose: () => { if (!done) resolve(false); } });
     s.body.querySelector('[data-x]').onclick = () => s.close();
     s.body.querySelector('[data-ok]').onclick = () => { done = true; s.close(); resolve(true); };
   });
