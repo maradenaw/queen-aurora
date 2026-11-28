@@ -33,6 +33,14 @@ class Playlists extends EventTarget {
     return p.trackIds.map(tid => library.get(tid) || { id: tid, title: '(lagu tidak ditemukan)', artist: '—', album: '—', missing: true, ghost: true });
   }
 
+  async replaceIds(map) {
+    for (const p of this.items.values()) {
+      if (!p.trackIds.some(id => map.has(id))) continue;
+      p.trackIds = [...new Set(p.trackIds.map(id => map.get(id) || id))];
+      await this.save(p);
+    }
+  }
+
   toM3U(id) {
     const name = SMART.find(s => s.id === id)?.name || this.get(id)?.name || 'Playlist';
     const lines = ['#EXTM3U', `#PLAYLIST:${name}`];
