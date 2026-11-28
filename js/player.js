@@ -164,7 +164,7 @@ export class Player extends EventTarget {
   // ---------------------------------------------------------------- radio
   playStation(st) {
     this.mode = 'radio'; this.station = st; this.track = null;
-    this.engine.playRadio(st.url);
+    this.engine.playRadio(String(st.url || '').replace(/^http:\/\//i, 'https://'));
     this.emit('track', null); this.emit('status'); this.syncMediaSession();
   }
   stopRadio() { this.engine.stopRadio(); this.engine.sourceKind = 'local'; this.mode = 'local'; this.station = null; this.emit('status'); this.emit('track', null); if (this.queue.currentId) this.loadCurrent(false); }
