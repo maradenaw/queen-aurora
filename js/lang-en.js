@@ -284,9 +284,9 @@ export const EN = {
   "1 song copy in the app will be deleted, freeing {x} of storage.",
   "{n} song copies in the app will be deleted, freeing {x} of storage."
  ],
- "{n} lagu dari folder akan disembunyikan dari pustaka. File asli di komputer TIDAK dihapus dan bisa ditampilkan lagi dari menu Pustaka.": [
-  "1 song from a folder will be hidden from your library. The original file on your computer is NOT deleted and can be shown again from the Library menu.",
-  "{n} songs from folders will be hidden from your library. The original files on your computer are NOT deleted and can be shown again from the Library menu."
+ "{n} lagu dari folder akan disembunyikan dari pustaka. File asli di komputer TIDAK dihapus dan bisa ditampilkan lagi dari menu Pengaturan.": [
+  "1 song from a folder will be hidden from your library. The original file on your computer is NOT deleted and can be shown again from the Settings menu.",
+  "{n} songs from folders will be hidden from your library. The original files on your computer are NOT deleted and can be shown again from the Settings menu."
  ],
  "Hapus {n} lagu dari pustaka?": [
   "Delete 1 song from your library?",
@@ -379,7 +379,7 @@ export const EN = {
  "Paling sering diputar": "Most played",
  "Tidak ada lagu yang cocok": "No matching songs",
  "Coba ubah pencarian atau filter.": "Try a different search or filter.",
- "Tambahkan musik dari menu Pustaka.": "Add music from the Library menu.",
+ "Tambahkan musik dari menu Beranda.": "Add music from the Home menu.",
  "{n} album": [
   "1 album",
   "{n} albums"
@@ -457,7 +457,7 @@ export const EN = {
  "Hapus semua dari pustaka": "Delete all from library",
  "Semua file sehat": "All files are healthy",
  "Tidak ada file yang hilang atau rusak.": "No missing or damaged files.",
- "File yang dipindah bisa dipulihkan dengan \"Pindai ulang\" di menu Pustaka setelah file dikembalikan. Menghapus dari pustaka tidak menghapus file asli.": "Moved files can be restored with \"Rescan\" in the Library menu once the files are back. Deleting from the library does not delete the original files.",
+ "File yang dipindah bisa dipulihkan dengan \"Pindai ulang\" di menu Pengaturan setelah file dikembalikan. Menghapus dari pustaka tidak menghapus file asli.": "Moved files can be restored with \"Rescan\" in the Settings menu once the files are back. Deleting from the library does not delete the original files.",
  "Hilang/dipindah": "Missing/moved",
  "Tidak dapat dibaca": "Can't be read",
  "Hapus semua dari pustaka?": "Delete all from library?",
@@ -726,5 +726,12 @@ export const EN = {
  "Pindah ke atas": "Move to top",
  "Hapus dari koleksi": "Remove from collection",
  "Hapus tautan?": "Remove link?",
- "\"{x}\" akan dihapus dari koleksi. Musiknya tetap ada di {p}.": "\"{x}\" will be removed from your collection. The music stays on {p}."
+ "\"{x}\" akan dihapus dari koleksi. Musiknya tetap ada di {p}.": "\"{x}\" will be removed from your collection. The music stays on {p}.",
+ "Jeda": "Pause",
+ "Tambah musik": "Add music",
+ "{n} artis": [
+  "{n} artist",
+  "{n} artists"
+ ],
+ "Jeda pemutar {x} secara manual di halaman Streaming.": "Pause the {x} player manually on the Streaming page."
 };
