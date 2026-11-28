@@ -8,6 +8,7 @@ import * as RD from './radiodir.js';
 import * as U from './updates.js';
 import { PROFILES, EQ_PRESETS, EQ_FREQS, env, fmtRate } from './audio.js';
 import { t as T, LANG, LOCALE, LANGS, langPref, setLang, langLabel } from './i18n.js';
+import { mountBoard } from './board.js';
 
 let vlist = null;
 const view = () => $('#view');
@@ -253,14 +254,12 @@ export function renderHome() {
   const total = all.reduce((s, t) => s + (t.duration || 0), 0);
   const card = (t) => `<button class="card" data-play="${esc(t.id)}">${artBox(t)}<b>${esc(t.title)}</b><span>${esc(t.artist)}</span><span class="hover-play">${icon('play')}</span></button>`;
   const acard = (a) => `<button class="card" data-album="${esc(a.key)}">${artBox(a.tracks.find(t => t.artKey) || a.tracks[0])}<b>${esc(a.title)}</b><span>${esc(a.artist)}</span></button>`;
-  view().innerHTML = `<div class="hero"><div class="greet">${greet()}</div><h2>${T('Musik Anda, dunia Anda.')}</h2>
-      <div class="acts"><button class="btn primary" data-act="shuffle">${icon('shuffle')}${T('Putar acak semua')}</button>${A.player.track ? `<button class="btn" data-act="resume">${icon('play')}${T('Lanjutkan "{x}"', { x: esc(A.player.track.title) })}</button>` : ''}</div>
-      <div class="stats"><div><b>${all.length}</b>${T('stat|lagu')}</div><div><b>${library.albums().length}</b>${T('stat|album')}</div><div><b>${library.artists().length}</b>${T('stat|artis')}</div><div><b>${fmtLong(total)}</b>${T('total durasi')}</div><div><b>${library.hiRes().length}</b>Hi-Res</div></div></div>
+  view().innerHTML = `<div class="home-acts"><button class="btn primary" data-act="shuffle">${icon('shuffle')}${T('Putar acak semua')}</button>${A.player.track ? `<button class="btn" data-act="resume">${icon('play')}<span class="ell">${T('Lanjutkan "{x}"', { x: esc(A.player.track.title) })}</span></button>` : ''}</div>
     ${recent.length ? `<div class="section"><h2>${T('Terakhir Diputar')}</h2><button class="more" data-go="recent">${T('Lihat semua')}</button></div><div class="shelf">${recent.map(card).join('')}</div>` : ''}
     <div class="section"><h2>${T('Baru Ditambahkan')}</h2><button class="more" data-go="albums">${T('Semua album')}</button></div><div class="shelf">${albums.map(acard).join('')}</div>
     ${most.length ? `<div class="section"><h2>${T('Paling Sering Diputar')}</h2><button class="more" data-go="playlist:smart:most-played">${T('Lihat semua')}</button></div><div class="shelf">${most.map(card).join('')}</div>` : ''}
     ${playlists.list().length ? `<div class="section"><h2>${T('Playlist Anda')}</h2></div><div class="pl-tiles">${playlists.list().slice(0, 6).map(p => `<button class="pl-tile" data-go="playlist:${esc(p.id)}"><span class="pi">${icon('playlist')}</span><span><b>${esc(p.name)}</b><br><small class="muted">${T('{n} lagu', { n: p.trackIds.length })}</small></span></button>`).join('')}</div>` : ''}`;
-  fillArt(view()); bindActs();
+  fillArt(view()); bindActs(); mountBoard('home', view());
   view().onclick = (e) => {
     const p = e.target.closest('[data-play]'); if (p) { const ids = [...view().querySelectorAll('[data-play]')].filter(x => x.parentElement === p.parentElement).map(x => x.dataset.play); A.player.playId(p.dataset.play, ids); return; }
     const a = e.target.closest('[data-album]'); if (a) A.go('album:' + a.dataset.album);
@@ -306,6 +305,7 @@ export function renderSongs(title = 'Lagu', preset = {}) {
   $('#fFav').onclick = (e) => { F.fav = !F.fav; e.currentTarget.classList.toggle('on', F.fav); apply(); };
   A.applySearch = apply; bindActs($('#topActions'));
   apply();
+  if (title === 'Cari') mountBoard('search', view());
 }
 
 // ---------------------------------------------------------------- Album & Artis
@@ -409,7 +409,9 @@ export async function renderLibrary() {
   const imported = all.filter(t => t.source === 'blob');
   const dups = library.duplicates(), broken = library.broken();
   const mobileNav = `<div class="pl-tiles" style="margin-bottom:6px">${[['songs', 'song', 'Lagu', all.length], ['albums', 'album', 'Album', library.albums().length], ['artists', 'artist', 'Artis', library.artists().length], ['playlists', 'playlist', 'Playlist', playlists.list().length], ['favorites', 'heart', 'Favorit', all.filter(t => t.favorite).length], ['recent', 'history', 'Terakhir Diputar', A.player.history.length]].map(([r, ic, n, c]) => `<button class="pl-tile" data-go="${r}"><span class="pi">${icon(ic)}</span><span><b>${T('nav|' + n)}</b><br><small class="muted">${c}</small></span></button>`).join('')}</div>`;
-  view().innerHTML = `${mobileNav}
+  const total = all.reduce((s, t) => s + (t.duration || 0), 0);
+  const stats = all.length ? `<div class="stats lib-stats"><div><b>${all.length}</b>${T('stat|lagu')}</div><div><b>${library.albums().length}</b>${T('stat|album')}</div><div><b>${library.artists().length}</b>${T('stat|artis')}</div><div><b>${fmtLong(total)}</b>${T('total durasi')}</div><div><b>${library.hiRes().length}</b>Hi-Res</div></div>` : '';
+  view().innerHTML = `${stats}${mobileNav}
     <div class="set-grid" style="max-width:none;margin-top:16px">
     <div class="set-card"><h3>${icon('folder')}${T('Sumber musik')}</h3>
       <p>${T(caps.folderAccess ? 'Folder dibaca langsung dari komputer; file asli tidak pernah diubah atau dihapus. Pustaka dipindai ulang otomatis setiap aplikasi dibuka.' : 'Di perangkat ini, lagu diimpor (disalin) ke penyimpanan aplikasi agar tetap bisa diputar kapan saja.')}</p>
@@ -427,7 +429,7 @@ export async function renderLibrary() {
       <div class="set-row"><div class="lbl"><b>${T('File bermasalah')}</b><small>${T('Hilang, dipindah, atau tidak dapat dibaca')}</small></div><button class="btn sm" data-go="broken">${T('{n} file', { n: broken.length })}</button></div>
       <div class="set-row"><div class="lbl"><b>${T('Penyimpanan aplikasi')}</b><small>${est ? T('{a} dipakai dari {b} tersedia', { a: fmtBytes(est.usage), b: fmtBytes(est.quota) }) : T('Tidak dapat dihitung di perangkat ini')}</small></div></div>
     </div></div>`;
-  bindActs();
+  bindActs(); mountBoard('library', view());
   view().querySelectorAll('[data-rescan]').forEach(b => b.onclick = () => A.action('rescan', b.dataset.rescan));
   view().querySelectorAll('[data-unhide]').forEach(b => b.onclick = async () => { const f = library.folders.get(b.dataset.unhide); if (await confirmBox(T('Tampilkan lagi?'), T('{n} lagu yang pernah dihapus dari pustaka akan ditampilkan lagi dari folder "{f}".', { n: f.excluded.length, f: f.name }), { ok: T('Tampilkan') })) { const n = await library.unhideFolder(f.id); toast(T('{n} lagu ditampilkan lagi', { n })); A.refresh(); } });
   view().querySelectorAll('[data-rmfolder]').forEach(b => b.onclick = async () => { const f = library.folders.get(b.dataset.rmfolder); if (await confirmBox(T('Lepas folder?'), T('Lagu dari "{f}" dihapus dari pustaka. File asli di komputer tetap aman.', { f: f.name }), { ok: T('Lepas'), danger: true })) { await library.removeFolder(f.id); A.refresh(); } });
@@ -494,6 +496,7 @@ export async function renderRadio() {
       box.querySelectorAll('.st-art[style]').forEach(el => { const img = new Image(); img.onerror = () => { el.removeAttribute('style'); el.innerHTML = icon('radio'); }; img.src = el.style.backgroundImage.slice(5, -2); });
     } catch (e) { box.innerHTML = `<div class="note">${icon('warning')}<span>${T('Direktori radio tidak dapat dihubungi. Periksa koneksi internet, lalu coba lagi. Stasiun Saya tetap bisa diputar.')}</span></div>`; }
   };
+  mountBoard('radio', view());
   $('#rTabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (!b) return; radioTab = b.dataset.t; $$('#rTabs button').forEach(x => x.classList.toggle('on', x === b)); $('#rSearch').hidden = radioTab !== 'search'; if (radioTab === 'search') $('#rSearch input').focus(); loadTab(); };
   $('#rSearch').onsubmit = (e) => { e.preventDefault(); radioQuery = e.target.q.value.trim(); radioCountry = e.target.cc.value; loadTab(); };
   $('#addSt').onclick = () => stationForm();
@@ -625,7 +628,7 @@ export async function renderSettings() {
     <div class="set-row"><div class="lbl"><b>${T('Riwayat pembaruan')}</b><small>${T('Semua perubahan dari versi ke versi')}</small></div><button class="btn sm" id="histUpd">${T('Lihat')}</button></div>
     <div class="set-row"><div class="lbl"><b>${T('Notifikasi pembaruan')}</b><small id="notifTxt">${T('Memeriksa…')}</small></div><label class="switch"><input type="checkbox" id="notifOn" ${U.notifSupported() ? '' : 'disabled'}><i></i></label></div></div>
   </div>`;
-  bindActs();
+  bindActs(); mountBoard('settings', view());
   const save = () => A.save();
   const seg = (id, key, after) => $('#' + id).onclick = (ev) => { const b = ev.target.closest('button[data-v]'); if (!b) return; s[key] = b.dataset.v; $$('#' + id + ' button').forEach(x => x.classList.toggle('on', x === b)); save(); after && after(); };
   seg('theme', 'theme', () => A.applyTheme());
