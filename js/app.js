@@ -9,7 +9,7 @@ import { Visualizer, paletteFromUrl } from './visualizer.js';
 import { techLabel, isHiRes, formatName } from './metadata.js';
 import * as V from './views.js';
 
-A.version = '1.1.0';
+A.version = '1.2.0';
 const DEFAULTS = {
   theme: 'dark', profile: 'adaptive', minimalPath: true, volume: 0.8, muted: false,
   eqEnabled: false, eq: [...EQ_PRESETS.Flat], preamp: 0, eqPreset: 'Flat', eqCustom: {}, clipGuard: true,
@@ -452,7 +452,7 @@ async function boot() {
   P.addEventListener('toast', (e) => toast(e.detail, 4500));
   P.addEventListener('lyrics', () => { if (!$('#np').hidden && npTab === 'lyrics') renderNpPanel(); });
   P.addEventListener('needs-permission', () => { checkPermissions(); toast('Klik "Izinkan" agar lagu dari folder bisa diputar.'); });
-  P.addEventListener('radio-error', () => toast('Siaran radio tidak dapat diputar. Periksa alamat stream atau koneksi internet.', 5000));
+  P.addEventListener('radio-error', (e) => { const s = e.detail; toast(`${s ? s.name + ': ' : ''}siaran tidak dapat diputar. Mungkin stasiun sedang offline, alamatnya bukan stream audio, atau hanya tersedia lewat http. Coba stasiun lain di Radio → Jelajahi.`, 6500); if (A.route === 'radio') setTimeout(() => A.refresh(), 300); });
   P.addEventListener('played', () => { if (A.route === 'recent' || A.route === 'home') softRefresh(); });
   A.engine.addEventListener('device-lost', () => { toast('Perangkat audio terputus — beralih ke keluaran default.', 4500); A.save(); });
   A.engine.addEventListener('play-error', (e) => { if (e.detail?.name === 'NotAllowedError') toast('Ketuk tombol putar untuk memulai.'); });
