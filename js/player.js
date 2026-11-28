@@ -42,15 +42,22 @@ export class Player extends EventTarget {
   playNext(ids) { if (!this.queue.length) return this.playTracks(ids); this.queue.addNext(ids); this.emit('queue'); }
   addToQueue(ids) { if (!this.queue.length) return this.playTracks(ids); this.queue.add(ids); this.emit('queue'); }
 
-  async urlFor(t) {
+  async urlFor(t, ask = true) {
     if (this.urls.has(t.id)) return this.urls.get(t.id);
     if (t.tech?.codec === 'ALAC' && !canPlay(t.tech)) throw Object.assign(new Error('format ALAC tidak didukung browser ini (dapat diputar di Safari/iPhone/iPad)'), { code: 'unsupported' });
-    let file = await library.getFile(t);
+    let file = await library.getFile(t, ask);
     // AIFF: dikonversi ke WAV di memori tanpa mengubah sampel bila browser tidak mendukung AIFF
     if ((t.tech?.container || '').startsWith('AIFF') && !canPlay(t.tech)) file = await aiffToWav(file);
     const url = URL.createObjectURL(file);
     this.urls.set(t.id, url);
     return url;
+  }
+  /** Ganti ID lagu di antrean & riwayat (setelah lagu dipindah ke folder). */
+  remapIds(map) {
+    for (const e of this.queue.entries) if (map.has(e.id)) e.id = map.get(e.id);
+    this.history = [...new Set(this.history.map(id => map.get(id) || id))]; kv.set('history', this.history);
+    if (this.track && map.has(this.track.id)) { this.track = library.get(map.get(this.track.id)); this.emit('track', this.track); }
+    this.saveState(); this.emit('queue');
   }
   releaseUrls(keep) { for (const [id, u] of this.urls) if (!keep.includes(id)) { URL.revokeObjectURL(u); this.urls.delete(id); } }
 
@@ -134,7 +141,8 @@ export class Player extends EventTarget {
     try {
       const nk = this.queue.peekNext(true); const id = nk && this.queue.entries.find(e => e.k === nk)?.id;
       const t = id && library.get(id);
-      if (t && t.id !== this.track?.id) this.engine.preload(await this.urlFor(t));
+      // menyiapkan lagu berikutnya tidak boleh memunculkan permintaan izin
+      if (t && t.id !== this.track?.id) this.engine.preload(await this.urlFor(t, false));
     } catch (e) {} finally { setTimeout(() => (this.preparing = false), 15000); }
   }
   onEnded() {
