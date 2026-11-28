@@ -2,6 +2,7 @@
 import { db, uid } from './db.js';
 import { library } from './library.js';
 import { isHiRes } from './metadata.js';
+import { t as T } from './i18n.js';
 
 export const SMART = [
   { id: 'smart:recent-added', name: 'Baru Ditambahkan', icon: 'sparkle', fn: (all) => all.filter(t => !t.missing).sort((a, b) => b.addedAt - a.addedAt).slice(0, 100) },
@@ -30,7 +31,7 @@ class Playlists extends EventTarget {
     const sm = SMART.find(s => s.id === id);
     if (sm) return sm.fn(library.list());
     const p = this.get(id); if (!p) return [];
-    return p.trackIds.map(tid => library.get(tid) || { id: tid, title: '(lagu tidak ditemukan)', artist: '—', album: '—', missing: true, ghost: true });
+    return p.trackIds.map(tid => library.get(tid) || { id: tid, title: T('(lagu tidak ditemukan)'), artist: '—', album: '—', missing: true, ghost: true });
   }
 
   async replaceIds(map) {
