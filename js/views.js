@@ -9,6 +9,7 @@ import * as U from './updates.js';
 import { PROFILES, EQ_PRESETS, EQ_FREQS, env, fmtRate } from './audio.js';
 import { t as T, LANG, LOCALE, LANGS, langPref, setLang, langLabel } from './i18n.js';
 import { mountBoard } from './board.js';
+import * as SX from './streaming.js';
 
 let vlist = null;
 const view = () => $('#view');
@@ -560,16 +561,96 @@ function stationForm(s = null) {
   };
 }
 
-// ---------------------------------------------------------------- Streaming
-export function renderStreaming() {
+// ---------------------------------------------------------------- Streaming (tautan dengan pemutar resmi penyedia)
+let sxOpen = null, sxFilter = '';
+const sxKind = (it) => T('kind|' + (SX.KINDS[it.kind] || 'Tautan'));
+function sxRow(it, open) {
+  const pv = SX.PROVIDERS[it.provider] || { name: it.provider, color: 'var(--gold)' };
+  const p = SX.parseLink(it.url);
+  const frame = open && !p.error ? `<div class="sx-player"><iframe src="${esc(p.embed)}" title="${esc(T('Pemutar {x}', { x: pv.name }))}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" allowfullscreen style="${p.ratio ? `aspect-ratio:${p.ratio}` : `height:${p.height}px`}"></iframe></div>` : '';
+  return `<article class="sx-item ${open ? 'open' : ''}" data-id="${esc(it.id)}">
+    <div class="sx-head" role="button" tabindex="0" aria-expanded="${open}">
+      <div class="sx-art" ${it.art ? `style="background-image:url('${esc(it.art)}')"` : ''}>${it.art ? '' : icon('cloud')}</div>
+      <div class="sx-text"><b>${esc(it.title || pv.name)}</b><small><i class="sx-dot" style="--c:${pv.color}"></i>${esc(pv.name)} · ${esc(sxKind(it))}${it.author ? ' · ' + esc(it.author) : ''}</small></div>
+      <a class="icon-btn" href="${esc(it.url)}" target="_blank" rel="noopener" aria-label="${esc(T('Buka di {x}', { x: pv.name }))}" title="${esc(T('Buka di {x}', { x: pv.name }))}">${icon('external')}</a>
+      <button class="icon-btn" data-more aria-label="${T('Menu tautan')}">${icon('more')}</button>
+    </div>${frame}</article>`;
+}
+function pauseLocalForStream() {
+  const pl = A.player; if (!pl || !pl.playing) return;
+  if (pl.mode === 'radio') pl.stopRadio(); else pl.toggle();
+  toast(T('Pemutar Queen Aurora dijeda agar suara tidak bertumpuk.'));
+}
+let sxBlurBound = false;
+export async function renderStreaming() {
   setTitle(T('nav|Streaming'));
-  view().innerHTML = `<div class="set-grid">
-    <div class="set-card"><h3>${icon('cloud')}Apple Music</h3><p>${T('Status: <b class="gold">Belum dikonfigurasi</b>')}</p>
-      <p>${T('Integrasi Apple Music memerlukan akun <b>Apple Developer Program</b> (berbayar) untuk membuat token pengembang MusicKit, serta langganan Apple Music aktif di akun pengguna. Kerangka penyedia sudah disiapkan di aplikasi; fitur ini akan aktif setelah token tersedia.')}</p>
-      <p class="muted">${T('Lagu Apple Music dilindungi DRM: walau nanti tersambung, EQ, spektrum, dan info teknis tidak dapat diterapkan pada lagu tersebut. Queen Aurora tidak akan pernah mengunduh atau menyalin musik yang dilindungi.')}</p></div>
-    <div class="set-card"><h3>${icon('radio')}${T('Radio Internet')}</h3><p>${T('Status: <b style="color:var(--ok)">Aktif</b> — tambahkan stasiun melalui menu Radio.')}</p><button class="btn" data-go="radio">${icon('radio')}${T('Buka Radio')}</button></div>
-    <div class="set-card"><h3>${icon('plus')}${T('Layanan lain')}</h3><p>${T('Penyedia lain dapat ditambahkan melalui antarmuka penyedia yang sama, selama layanan tersebut menyediakan API resmi untuk aplikasi web.')}</p></div></div>`;
-  bindActs();
+  if (!sxBlurBound) {
+    sxBlurBound = true;
+    // klik di dalam pemutar penyedia membuat jendela kehilangan fokus → jeda pemutar lokal
+    addEventListener('blur', () => setTimeout(() => { const a = document.activeElement; if (a && a.tagName === 'IFRAME' && a.closest('.sx-player')) pauseLocalForStream(); }, 0));
+  }
+  const items = await SX.links.all();
+  const provs = [...new Set(items.map(i => i.provider))];
+  if (sxFilter && !provs.includes(sxFilter)) sxFilter = '';
+  const shown = sxFilter ? items.filter(i => i.provider === sxFilter) : items;
+  if (sxOpen === null && shown.length) sxOpen = shown[0].id;
+  const supported = ['spotify', 'youtube', 'ytmusic', 'soundcloud', 'deezer', 'apple'];
+  view().innerHTML = `<div class="sx">
+    <section class="set-card sx-add"><h3>${icon('cloud')}${T('Tautan streaming')}</h3>
+      <p>${T('Tempel tautan lagu, album, atau playlist dari layanan streaming. Queen Aurora menampilkannya dengan pemutar resmi layanan tersebut.')}</p>
+      <form id="sxForm" class="sx-form" novalidate><input class="field" name="u" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://open.spotify.com/…" aria-label="${T('Tautan streaming')}">
+        ${navigator.clipboard?.readText ? `<button type="button" class="btn" id="sxPaste">${T('Tempel')}</button>` : ''}<button class="btn primary">${icon('plus')}${T('Tambah')}</button></form>
+      <div class="sx-msg" id="sxMsg" role="status"></div>
+      <div class="sx-provs">${supported.map(k => `<span class="chip"><i class="sx-dot" style="--c:${SX.PROVIDERS[k].color}"></i>${SX.PROVIDERS[k].name}</span>`).join('')}</div></section>
+    ${items.length ? `<div class="section"><h2>${T('Koleksi Tautan')}</h2><span class="muted" style="font-size:13px">${T('{n} tautan', { n: items.length })}</span></div>
+      ${provs.length > 1 ? `<div class="chips sx-filter" id="sxFilter"><button class="chip ${sxFilter ? '' : 'on'}" data-p="">${T('Semua')}</button>${provs.map(k => `<button class="chip ${sxFilter === k ? 'on' : ''}" data-p="${k}"><i class="sx-dot" style="--c:${SX.PROVIDERS[k]?.color}"></i>${esc(SX.PROVIDERS[k]?.name || k)}</button>`).join('')}</div>` : ''}
+      <div class="sx-list" id="sxList">${shown.map(it => sxRow(it, it.id === sxOpen)).join('')}</div>`
+    : `<div class="empty sx-empty">${icon('cloud')}<b>${T('Belum ada tautan')}</b>${T('Di aplikasi Spotify, buka lagu, album, atau playlist, pilih Bagikan → Salin tautan, lalu tempel di atas.')}</div>`}
+    <div class="note sx-note">${icon('info')}<span>${T('Musik diputar oleh pemutar resmi penyedia, mengikuti akun dan aturan wilayah penyedia. Di Spotify, lagu penuh hanya untuk akun Premium yang sudah masuk di browser ini; selain itu hanya cuplikan. Equalizer, visualisasi, dan info kualitas tidak berlaku untuk musik streaming. Queen Aurora tidak mengunduh atau menyimpan musik dari layanan streaming.')}</span></div>
+  </div>`;
+
+  const f = $('#sxForm'), msg = (t, bad = false) => { const m = $('#sxMsg'); if (m) { m.textContent = t; m.classList.toggle('bad', bad); } };
+  const add = async () => {
+    const p = SX.parseLink(f.u.value);
+    if (p.error === 'empty') { f.u.focus(); return; }
+    if (p.error === 'short') return msg(T('Tautan pendek belum bisa dibaca. Buka tautan itu di browser, lalu salin alamat lengkapnya dari kolom alamat.'), true);
+    if (p.error) return msg(T('Tautan belum dikenali. Gunakan tautan lagu, album, atau playlist dari Spotify, YouTube, SoundCloud, Deezer, atau Apple Music.'), true);
+    const btn = f.querySelector('.primary'); btn.disabled = true; msg(T('Mengambil info…'));
+    const meta = await SX.lookupMeta(p);
+    const { item, dup } = await SX.links.add(p, meta);
+    btn.disabled = false;
+    sxOpen = item.id; sxFilter = '';
+    await renderStreaming();
+    msg(dup ? T('Tautan ini sudah ada di koleksi.') : T('Ditambahkan: {x}', { x: item.title || SX.PROVIDERS[item.provider].name }));
+    document.querySelector(`.sx-item[data-id="${CSS.escape(item.id)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  f.onsubmit = (e) => { e.preventDefault(); add(); };
+  const pb = $('#sxPaste');
+  if (pb) pb.onclick = async () => { try { const t = await navigator.clipboard.readText(); if (t) { f.u.value = t.trim(); add(); } } catch (e) { f.u.focus(); msg(T('Izin papan klip ditolak. Tempel manual dengan Ctrl/⌘+V.'), true); } };
+  const fl = $('#sxFilter');
+  if (fl) fl.onclick = (e) => { const b = e.target.closest('[data-p]'); if (!b) return; sxFilter = b.dataset.p; sxOpen = null; renderStreaming(); };
+  const list = $('#sxList'); if (!list) return;
+  const toggle = (id) => { sxOpen = sxOpen === id ? '' : id; renderStreaming(); };
+  list.onclick = async (e) => {
+    const art = e.target.closest('.sx-item'); if (!art) return;
+    const id = art.dataset.id;
+    const more = e.target.closest('[data-more]');
+    if (more) {
+      const it = items.find(i => i.id === id); if (!it) return;
+      const pv = SX.PROVIDERS[it.provider]?.name || it.provider;
+      return menu(more, [
+        { icon: 'external', label: T('Buka di {x}', { x: pv }), action: () => open(it.url, '_blank', 'noopener') },
+        { icon: 'link', label: T('Salin tautan'), action: async () => { try { await navigator.clipboard.writeText(it.url); toast(T('Tautan disalin')); } catch (e) { toast(it.url, 6000); } } },
+        { icon: 'lyrics', label: T('Ganti nama'), action: async () => { const n = await ask(T('Ganti nama'), { value: it.title }); if (n) { await SX.links.update(id, { title: n.slice(0, 200) }); renderStreaming(); } } },
+        items[0]?.id !== id && { icon: 'up', label: T('Pindah ke atas'), action: async () => { await SX.links.toTop(id); renderStreaming(); } },
+        '-',
+        { icon: 'trash', label: T('Hapus dari koleksi'), danger: true, action: async () => { if (await confirmBox(T('Hapus tautan?'), T('"{x}" akan dihapus dari koleksi. Musiknya tetap ada di {p}.', { x: it.title || pv, p: pv }), { ok: T('Hapus'), danger: true })) { await SX.links.remove(id); if (sxOpen === id) sxOpen = null; renderStreaming(); } } },
+      ]);
+    }
+    if (e.target.closest('a')) return;
+    if (e.target.closest('.sx-head')) toggle(id);
+  };
+  list.onkeydown = (e) => { const h = e.target.closest('.sx-head'); if (h && e.target === h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(h.closest('.sx-item').dataset.id); } };
 }
 
 // ---------------------------------------------------------------- Pengaturan
