@@ -682,5 +682,10 @@ export const EN = {
  "Menjaga karakter sumber; EQ hanya aktif bila Anda mengubahnya.": "Keeps the source's character; EQ is only active when you change it.",
  "Jalur pemrosesan minimal + informasi teknis lengkap.": "Minimal processing path plus full technical information.",
  "Cari": "Search",
- "Equalizer": "Equalizer"
+ "Equalizer": "Equalizer",
+ "banner": "banner",
+ "Sponsor": "Sponsored",
+ "Tutup iklan": "Close ad",
+ "Papan kampanye": "Campaign board",
+ "Banner {n}": "Banner {n}"
 };
