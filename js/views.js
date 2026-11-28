@@ -3,7 +3,8 @@ import { A, $, $$, esc, icon, fmtTime, fmtLong, fmtBytes, toast, sheet, ask, con
 import { library, caps, byDiscTrack } from './library.js';
 import { playlists, SMART } from './playlists.js';
 import { techLabel, isHiRes, canPlay, formatName } from './metadata.js';
-import { db, uid, storageEstimate } from './db.js';
+import { db, kv, uid, storageEstimate } from './db.js';
+import * as RD from './radiodir.js';
 import { PROFILES, EQ_PRESETS, EQ_FREQS, env, fmtRate } from './audio.js';
 
 let vlist = null;
@@ -448,44 +449,99 @@ export function renderBroken() {
 }
 
 // ---------------------------------------------------------------- Radio
+let radioTab = 'id', radioResults = null, radioQuery = '', radioCountry = 'ID';
+async function seedStations() {
+  if (await kv.get('radioSeeded', false)) return;
+  const now = Date.now();
+  await db.putMany('stations', RD.PRESETS.map((p, i) => ({ id: uid(), name: p.name, url: p.url, art: '', country: p.country, codec: p.codec || '', fav: false, addedAt: now - i })));
+  await kv.set('radioSeeded', true);
+}
+const stMeta = (s) => [RD.flag(s.country), s.country, s.codec, s.bitrate ? s.bitrate + ' kbps' : ''].filter(Boolean).join(' · ');
+function stRow(s, { saved = false, inLib = false } = {}) {
+  const cur = A.player.station && (A.player.station.id === s.id || A.player.station.url === s.url);
+  const live = cur && A.player.playing;
+  return `<div class="st-row ${cur ? 'on' : ''}" data-st="${esc(s.id)}">
+    <span class="st-art art" ${s.art ? `style="background-image:url('${esc(s.art)}')"` : ''}>${s.art ? '' : icon('radio')}</span>
+    <span class="st-text"><b>${esc(s.name)}</b><small>${live ? '<i class="live">● LIVE</i> ' : ''}${esc(stMeta(s) || s.url.replace(/^https?:\/\//, ''))}</small></span>
+    <button class="icon-btn ${cur ? 'on' : ''}" data-play aria-label="${cur ? 'Hentikan' : 'Putar'}">${icon(cur ? 'stop' : 'play')}</button>
+    ${saved ? `<button class="icon-btn ${s.fav ? 'fav on' : ''}" data-fav aria-label="Favorit">${icon(s.fav ? 'heart' : 'heartO')}</button><button class="icon-btn" data-more aria-label="Menu">${icon('more')}</button>`
+      : `<button class="icon-btn ${inLib ? 'on' : ''}" data-save aria-label="${inLib ? 'Sudah disimpan' : 'Simpan ke Stasiun Saya'}" ${inLib ? 'disabled' : ''}>${icon(inLib ? 'check' : 'plus')}</button>`}
+  </div>`;
+}
 export async function renderRadio() {
-  setTitle('Radio Internet', false, `<button class="btn sm primary" id="addSt">${icon('plus')}Tambah stasiun</button>`);
-  const stations = (await db.all('stations')).sort((a, b) => (b.fav - a.fav) || a.name.localeCompare(b.name, 'id'));
-  const cur = A.player.station;
-  view().innerHTML = `<div class="note">${icon('info')}<span>Masukkan alamat siaran (URL stream) yang <b>diawali https://</b>. Pemutaran langsung ditangani sistem, jadi EQ, spektrum, dan judul lagu dari siaran tidak tersedia di aplikasi web.</span></div>
-    ${stations.length ? `<div class="pl-tiles">${stations.map(s => `<div class="pl-tile" data-st="${esc(s.id)}" style="cursor:pointer"><span class="pi art" style="${s.art ? `background-image:url('${esc(s.art)}')` : ''}">${s.art ? '' : icon('radio')}</span><span style="flex:1;min-width:0"><b>${esc(s.name)}</b><br><small class="muted" style="word-break:break-all">${esc(s.url.replace(/^https?:\/\//, '').slice(0, 42))}</small></span>
-      ${cur && cur.id === s.id ? `<button class="icon-btn on" data-stop aria-label="Hentikan">${icon('stop')}</button>` : ''}
-      <button class="icon-btn ${s.fav ? 'fav on' : ''}" data-fav aria-label="Favorit">${icon(s.fav ? 'heart' : 'heartO')}</button><button class="icon-btn" data-more aria-label="Menu">${icon('more')}</button></div>`).join('')}</div>`
-    : `<div class="empty">${icon('radio')}<b>Belum ada stasiun</b>Tambahkan stasiun favorit Anda dengan alamat stream-nya.</div>`}`;
+  await seedStations();
+  setTitle('Radio Internet', false, `<button class="btn sm" id="addSt">${icon('plus')}Tambah manual</button>`);
+  const stations = (await db.all('stations')).sort((a, b) => (b.fav - a.fav) || (b.addedAt || 0) - (a.addedAt || 0));
+  const savedUrls = new Set(stations.map(s => s.url));
+  view().innerHTML = `
+    <div class="section" style="margin-top:0"><h2>Stasiun Saya</h2><span class="muted" style="font-size:13px">${stations.length} stasiun</span></div>
+    <div class="st-list" id="myStations">${stations.length ? stations.map(s => stRow(s, { saved: true })).join('') : `<div class="empty" style="padding:24px">${icon('radio')}<b>Belum ada stasiun</b>Simpan dari "Jelajahi" di bawah, atau tambah manual.</div>`}</div>
+    <div class="section"><h2>Jelajahi</h2></div>
+    <div class="seg" id="rTabs" style="margin-bottom:12px">${[['id', 'Populer Indonesia'], ['world', 'Populer Dunia'], ['search', 'Cari']].map(([k, n]) => `<button data-t="${k}" class="${radioTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <form id="rSearch" class="r-search" ${radioTab === 'search' ? '' : 'hidden'}><input class="field" name="q" placeholder="Nama stasiun, mis. Gen FM" value="${esc(radioQuery)}" autocomplete="off"><select class="field" name="cc"><option value="ID" ${radioCountry === 'ID' ? 'selected' : ''}>Indonesia</option><option value="" ${radioCountry === '' ? 'selected' : ''}>Semua negara</option></select><button class="btn primary">${icon('search')}Cari</button></form>
+    <div class="st-list" id="rResults"><div class="muted" style="padding:14px">Memuat…</div></div>
+    <p class="faint" style="font-size:12px;margin-top:12px">Daftar stasiun dari direktori terbuka Radio Browser. Siaran diputar langsung dari server stasiun; ketersediaan bisa berubah sewaktu-waktu.</p>`;
+  const loadTab = async () => {
+    const box = $('#rResults'); if (!box) return;
+    if (radioTab === 'search' && !radioQuery) { box.innerHTML = `<div class="muted" style="padding:14px">Ketik nama stasiun lalu tekan Cari.</div>`; return; }
+    box.innerHTML = `<div class="muted" style="padding:14px">Memuat…</div>`;
+    try {
+      radioResults = radioTab === 'id' ? await RD.popular('ID', 40) : radioTab === 'world' ? await RD.popular('', 40) : await RD.search(radioQuery, radioCountry);
+      if (!$('#rResults')) return;
+      box.innerHTML = radioResults.length ? radioResults.map(s => stRow(s, { inLib: savedUrls.has(s.url) })).join('') : `<div class="muted" style="padding:14px">Tidak ada stasiun yang cocok dengan "${esc(radioQuery)}".</div>`;
+      box.querySelectorAll('.st-art[style]').forEach(el => { const img = new Image(); img.onerror = () => { el.removeAttribute('style'); el.innerHTML = icon('radio'); }; img.src = el.style.backgroundImage.slice(5, -2); });
+    } catch (e) { box.innerHTML = `<div class="note">${icon('warning')}<span>Direktori radio tidak dapat dihubungi. Periksa koneksi internet, lalu coba lagi. Stasiun Saya tetap bisa diputar.</span></div>`; }
+  };
+  $('#rTabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (!b) return; radioTab = b.dataset.t; $$('#rTabs button').forEach(x => x.classList.toggle('on', x === b)); $('#rSearch').hidden = radioTab !== 'search'; if (radioTab === 'search') $('#rSearch input').focus(); loadTab(); };
+  $('#rSearch').onsubmit = (e) => { e.preventDefault(); radioQuery = e.target.q.value.trim(); radioCountry = e.target.cc.value; loadTab(); };
   $('#addSt').onclick = () => stationForm();
-  view().onclick = async (e) => {
-    const tile = e.target.closest('[data-st]'); if (!tile) return;
-    const s = stations.find(x => x.id === tile.dataset.st);
-    if (e.target.closest('[data-stop]')) { A.player.stopRadio(); renderRadio(); return; }
+  const playOrStop = (s) => {
+    const cur = A.player.station && (A.player.station.id === s.id || A.player.station.url === s.url);
+    if (cur) { A.player.stopRadio(); } else { A.player.playStation(s); RD.click(s.rbId); toast(`Menyambungkan ke ${s.name}…`); }
+    setTimeout(() => A.route === 'radio' && renderRadio(), 300);
+  };
+  $('#myStations').onclick = async (e) => {
+    const row = e.target.closest('[data-st]'); if (!row) return;
+    const s = stations.find(x => x.id === row.dataset.st); if (!s) return;
     if (e.target.closest('[data-fav]')) { s.fav = !s.fav; await db.put('stations', s); renderRadio(); return; }
     if (e.target.closest('[data-more]')) { menu(e.target.closest('[data-more]'), [{ label: 'Ubah', icon: 'settings', action: () => stationForm(s) }, { label: 'Hapus', icon: 'trash', danger: true, action: async () => { await db.del('stations', s.id); if (A.player.station?.id === s.id) A.player.stopRadio(); renderRadio(); } }]); return; }
-    A.player.playStation(s); toast(`Menyambungkan ke ${s.name}…`); setTimeout(renderRadio, 200);
+    playOrStop(s);
   };
+  $('#rResults').onclick = async (e) => {
+    const row = e.target.closest('[data-st]'); if (!row || !radioResults) return;
+    const s = radioResults.find(x => x.id === row.dataset.st); if (!s) return;
+    if (e.target.closest('[data-save]')) { await db.put('stations', { id: uid(), name: s.name, url: s.url, art: s.art, country: s.country, codec: s.codec, bitrate: s.bitrate, rbId: s.rbId, fav: false, addedAt: Date.now() }); toast(`${s.name} disimpan ke Stasiun Saya`); renderRadio(); return; }
+    playOrStop(s);
+  };
+  loadTab();
 }
 function stationForm(s = null) {
   const sh = sheet(`<form id="stf" style="display:grid;gap:10px">
-    <label>Nama stasiun<input class="field" name="name" required value="${esc(s?.name || '')}" placeholder="mis. Radio Jazz Favorit"></label>
-    <label>Alamat stream (https)<input class="field" name="url" required type="url" value="${esc(s?.url || '')}" placeholder="https://…"></label>
-    <label>Gambar stasiun (opsional, https)<input class="field" name="art" type="url" value="${esc(s?.art || '')}" placeholder="https://…/logo.png"></label>
+    <div class="note">${icon('info')}<span>Alamat stream adalah alamat siaran audio, biasanya berakhiran <b>.mp3</b>, <b>.aac</b>, <b>.m3u8</b>, <b>/stream</b>, atau <b>/live</b>. Alamat halaman web (mis. halaman aplikasi radio) tidak bisa diputar; gunakan <b>Jelajahi → Cari</b> untuk menemukan stasiun dengan mudah.</span></div>
+    <label>Nama stasiun<input class="field" name="name" required value="${esc(s?.name || '')}" placeholder="mis. Gen FM"></label>
+    <label>Alamat stream<input class="field" name="url" required value="${esc(s?.url || '')}" placeholder="https://…" inputmode="url" autocomplete="off"></label>
+    <label>Gambar stasiun (opsional, https)<input class="field" name="art" value="${esc(s?.art || '')}" placeholder="https://…/logo.png" inputmode="url"></label>
     <div class="row-end"><button type="button" class="btn" id="stTest">Uji siaran</button><button class="btn primary">Simpan</button></div><small class="muted" id="stMsg"></small></form>`, { title: s ? 'Ubah stasiun' : 'Tambah stasiun' });
   const f = sh.body.querySelector('form');
-  const valid = () => { const u = f.url.value.trim(); if (!/^https:\/\//i.test(u)) { $('#stMsg').textContent = 'Alamat harus diawali https:// (siaran http diblokir browser pada aplikasi aman).'; return null; } return u; };
-  $('#stTest').onclick = () => {
-    const u = valid(); if (!u) return; $('#stMsg').textContent = 'Menguji…';
-    const a = new Audio(); let done = false; const end = (m) => { if (done) return; done = true; $('#stMsg').textContent = m; a.pause(); a.src = ''; };
-    a.oncanplay = () => end('Siaran dapat diputar ✓'); a.onerror = () => end('Siaran tidak dapat diputar. Periksa alamatnya atau coba alamat lain.');
-    setTimeout(() => end('Tidak ada respons dalam 10 detik.'), 10000); a.src = u; a.load();
-  };
+  const norm = () => { let u = f.url.value.trim(); if (u && !/^[a-z]+:\/\//i.test(u)) u = 'https://' + u; u = RD.secureUrl(u); f.url.value = u; return u; };
+  const test = () => new Promise((res) => {
+    const u = norm(); if (!u) return res(false);
+    const say = (m) => { const el = $('#stMsg'); if (el) el.textContent = m; };
+    say('Menguji siaran…');
+    const a = new Audio(); a.muted = true; let done = false;
+    const end = (ok, m) => { if (done) return; done = true; say(m); a.src = ''; res(ok); };
+    a.oncanplay = () => end(true, 'Siaran dapat diputar ✓');
+    a.onerror = () => end(false, 'Tidak dapat diputar. Pastikan ini alamat stream audio, bukan alamat halaman web. Coba cari stasiunnya di Jelajahi → Cari.');
+    setTimeout(() => end(false, 'Tidak ada respons dalam 10 detik. Periksa alamat atau koneksi internet.'), 10000);
+    a.src = u; a.load();
+  });
+  $('#stTest').onclick = () => test();
   f.onsubmit = async (e) => {
-    e.preventDefault(); const u = valid(); if (!u) return;
+    e.preventDefault(); const u = norm(); if (!u) return;
+    if (!(await test()) && !(await confirmBox('Simpan tetap?', 'Siaran belum bisa diputar saat diuji. Tetap simpan stasiun ini?', { ok: 'Simpan' }))) return;
     const art = f.art.value.trim();
-    const st = { id: s?.id || uid(), name: f.name.value.trim(), url: u, art: /^https:\/\//i.test(art) ? art : '', fav: s?.fav || false, addedAt: s?.addedAt || Date.now() };
-    await db.put('stations', st); sh.close(); renderRadio();
+    await db.put('stations', { ...(s || {}), id: s?.id || uid(), name: f.name.value.trim(), url: u, art: /^https:\/\//i.test(art) ? art : '', fav: s?.fav || false, addedAt: s?.addedAt || Date.now() });
+    sh.close(); renderRadio();
   };
 }
 
