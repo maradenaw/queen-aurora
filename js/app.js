@@ -9,7 +9,7 @@ import { Visualizer, paletteFromUrl } from './visualizer.js';
 import { techLabel, isHiRes, formatName } from './metadata.js';
 import * as V from './views.js';
 
-A.version = '1.0.0';
+A.version = '1.0.1';
 const DEFAULTS = {
   theme: 'dark', profile: 'adaptive', minimalPath: true, volume: 0.8, muted: false,
   eqEnabled: false, eq: [...EQ_PRESETS.Flat], preamp: 0, eqPreset: 'Flat', eqCustom: {}, clipGuard: true,
@@ -92,7 +92,18 @@ A.action = async (act, arg) => {
   try {
     switch (act) {
       case 'folder': { const before = library.list().length; await library.addFolder(); toast(`${library.list().length - before} lagu ditambahkan`); break; }
-      case 'files': { if (caps.fileHandles) { const n = await library.addFileHandles(); toast(`${n} lagu ditambahkan`); } else A.action('import'); break; }
+      // file tunggal disalin ke aplikasi, agar Chrome tidak meminta izin untuk setiap lagu
+      case 'files': A.action('import'); break;
+      case 'migrate': {
+        const before = new Set(library.folders.keys());
+        await library.addFolder();
+        const f = [...library.folders.values()].find(x => !before.has(x.id)) || [...library.folders.values()].pop();
+        const map = await library.migrateHandlesToFolder(f.id);
+        await playlists.replaceIds(map); A.player.remapIds(map);
+        const left = library.handleTracks().length;
+        toast(`${map.size} lagu dipindahkan ke folder "${f.name}". Izin cukup sekali untuk satu folder.` + (left ? ` ${left} lagu lain ada di folder berbeda — ulangi untuk folder tersebut.` : ''), 7000);
+        checkHandleTracks(); A.refresh(); break;
+      }
       case 'import': { const files = await pickFile('audio/*,.mp3,.m4a,.aac,.flac,.wav,.aif,.aiff,.ogg,.opus', true); if (!files.length) return; requestPersistence(); const n = await library.importFiles(files); toast(n ? `${n} lagu diimpor` : 'Tidak ada lagu baru'); break; }
       case 'rescan': { const f = library.folders.get(arg); const n = await library.scanFolder(f); toast(n ? `${n} lagu baru ditemukan` : 'Pustaka sudah terbaru'); break; }
       case 'rescan-all': { for (const f of library.folders.values()) await library.scanFolder(f); toast('Pemindaian selesai'); break; }
@@ -372,6 +383,14 @@ async function checkPermissions() {
     if (A.player.track && !A.engine.el.src) A.player.loadCurrent(false, A.player.resumeAt || 0);
   };
 }
+/** Lagu lama yang ditambahkan per file memicu izin Chrome untuk setiap lagu → tawarkan pindah ke folder. */
+function checkHandleTracks() {
+  const n = library.handleTracks().length; const b = $('#banner');
+  if (!n || !caps.folderAccess) { if (b.dataset.kind === 'handles') { b.hidden = true; b.dataset.kind = ''; } return; }
+  b.hidden = false; b.dataset.kind = 'handles';
+  b.innerHTML = `${icon('folder')}<span>${n} lagu ditambahkan satu per satu, sehingga Chrome meminta izin setiap kali lagu berganti. Pilih <b>folder</b> tempat lagu-lagu itu disimpan agar izin cukup sekali. Favorit, playlist, dan riwayat tetap utuh.</span><button class="btn sm primary" id="migrateBtn">Pilih folder</button>`;
+  $('#migrateBtn').onclick = () => A.action('migrate');
+}
 function updateInstallBtn() {
   const b = $('#installBtn'); const show = !A.installed && (A.installPrompt || env.iOS);
   b.hidden = !show; b.innerHTML = icon('install') + 'Instal aplikasi'; b.onclick = () => A.action('install');
@@ -431,7 +450,7 @@ async function boot() {
   library.addEventListener('scan', (e) => {
     const b = $('#banner'); const s = e.detail;
     if (s) { b.hidden = false; b.innerHTML = `${icon('refresh')}<span>${esc(s.label)}${s.total ? ` (${s.done}/${s.total})` : ''}</span>`; }
-    else if (b.textContent.includes('Memindai') || b.textContent.includes('Mengimpor') || b.textContent.includes('Menambahkan')) b.hidden = true;
+    else if (b.textContent.includes('Memindai') || b.textContent.includes('Mengimpor') || b.textContent.includes('Menambahkan')) { b.hidden = true; checkHandleTracks(); }
   });
   playlists.addEventListener('change', () => { buildSidePlaylists(); if (A.route.startsWith('playlist')) softRefresh(); });
 
@@ -447,13 +466,13 @@ async function boot() {
   if ('launchQueue' in window) launchQueue.setConsumer(async (lp) => {
     if (!lp.files || !lp.files.length) return;
     const before = new Set(library.list().map(t => t.id));
-    await library.ingest(lp.files.map(h => ({ h })), 'handle');
+    await library.importFiles(await Promise.all(lp.files.map(h => h.getFile())));
     const fresh = library.list().filter(t => !before.has(t.id)).map(t => t.id);
     if (fresh.length) P.playTracks(fresh);
   });
 
   render(); updateBar(); updateStatus();
-  checkPermissions();
+  checkPermissions(); checkHandleTracks();
   if (new URLSearchParams(location.search).get('aksi') === 'acak') { history.replaceState(null, '', location.pathname); A.action('shuffle'); }
   // folder dipindai ulang otomatis bila izin masih berlaku (memantau perubahan folder)
   setTimeout(async () => { for (const f of library.folders.values()) if ((await library.folderPermission(f)) === 'granted') library.scanFolder(f).catch(() => {}); }, 1500);
