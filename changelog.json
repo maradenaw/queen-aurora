@@ -2,6 +2,30 @@
   "app": "Queen Aurora Music Player",
   "releases": [
     {
+      "version": "1.7.0",
+      "date": "2026-11-29",
+      "title": "Menu lebih ringkas dan pemutaran yang saling menunggu",
+      "items": [
+        "Menu kini tinggal lima di komputer dan HP: Beranda, Streaming, Cari, Radio, dan Pengaturan",
+        "Beranda menggabungkan isi Pustaka: pintasan Lagu, Album, Artis, Playlist, dan Favorit, ditambah lagu terakhir diputar, album baru, dan playlist Anda",
+        "Pengaturan sumber musik dan perawatan pustaka kini ada di menu Pengaturan",
+        "Musik streaming tetap berbunyi saat Anda pindah ke menu lain, dan berlanjut dari posisi terakhir saat kembali",
+        "Hanya satu sumber yang bersuara: memutar lagu, radio, atau streaming akan menjeda sumber lain tanpa mengulangnya dari awal",
+        "Bar pemutar di bawah kini juga menampilkan dan mengendalikan musik streaming (Spotify, YouTube, SoundCloud)"
+      ],
+      "en": {
+        "title": "A simpler menu and players that take turns",
+        "items": [
+          "The menu now has just five items on computers and phones: Home, Streaming, Search, Radio, and Settings",
+          "Home now includes your Library: shortcuts to Songs, Albums, Artists, Playlists, and Favorites, plus recently played, new albums, and your playlists",
+          "Music source and library maintenance options now live in Settings",
+          "Streaming music keeps playing when you switch to another menu, and picks up where it left off when you come back",
+          "Only one source plays at a time: starting a song, radio, or streaming pauses the others without restarting them",
+          "The player bar now also shows and controls streaming music (Spotify, YouTube, SoundCloud)"
+        ]
+      }
+    },
+    {
       "version": "1.6.0",
       "date": "2026-11-29",
       "title": "Tautan streaming dengan pemutar resmi",
