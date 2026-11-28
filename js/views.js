@@ -249,7 +249,7 @@ function emptyHero() {
 export function renderHome() {
   setTitle(T('nav|Beranda'));
   const all = library.list();
-  if (!all.length) { view().innerHTML = emptyHero(); bindActs(); return; }
+  if (!all.length) { view().innerHTML = emptyHero(); bindActs(); mountBoard('home', view()); return; }
   const recent = A.player.history.map(id => library.get(id)).filter(Boolean).slice(0, 12);
   const albums = library.albums().sort((a, b) => b.addedAt - a.addedAt).slice(0, 14);
   const total = all.reduce((s, t) => s + (t.duration || 0), 0);
