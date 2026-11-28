@@ -8,8 +8,9 @@ import { Player } from './player.js';
 import { Visualizer, paletteFromUrl } from './visualizer.js';
 import { techLabel, isHiRes, formatName } from './metadata.js';
 import * as V from './views.js';
+import * as U from './updates.js';
 
-A.version = '1.2.1';
+A.version = '1.3.0';
 const DEFAULTS = {
   theme: 'dark', profile: 'adaptive', minimalPath: true, volume: 0.8, muted: false,
   eqEnabled: false, eq: [...EQ_PRESETS.Flat], preamp: 0, eqPreset: 'Flat', eqCustom: {}, clipGuard: true,
@@ -414,19 +415,20 @@ function installHelp() {
 function registerSW() {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   navigator.serviceWorker.register('sw.js').then((reg) => {
-    const notify = (w) => w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w); });
-    if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+    U.setRegistration(reg);
+    const notify = (w) => w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) U.onUpdateReady(w); });
+    if (reg.waiting && navigator.serviceWorker.controller) U.onUpdateReady(reg.waiting);
     reg.addEventListener('updatefound', () => notify(reg.installing));
-    setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
+    // periksa versi baru: tiap 30 menit selama aplikasi terbuka, dan setiap kali aplikasi kembali dibuka
+    setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+    let lastCheck = Date.now();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastCheck > 5 * 60 * 1000) { lastCheck = Date.now(); reg.update().catch(() => {}); } });
+    if (new URLSearchParams(location.search).get('update') === '1') { history.replaceState(null, '', location.pathname); if (reg.waiting) U.onUpdateReady(reg.waiting); else reg.update().catch(() => {}); }
   }).catch((e) => console.warn('SW', e));
+  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data === 'show-update') navigator.serviceWorker.getRegistration().then(r => r && r.waiting && U.onUpdateReady(r.waiting)); });
   // muat ulang hanya saat versi baru menggantikan versi lama (bukan pada kunjungan pertama)
   const hadController = !!navigator.serviceWorker.controller; let reloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloading) { reloading = true; location.reload(); } });
-}
-function showUpdate(w) {
-  const b = $('#banner'); b.hidden = false;
-  b.innerHTML = `${icon('refresh')}<span>Versi baru Queen Aurora tersedia.</span><button class="btn sm primary" id="upd">Perbarui</button>`;
-  $('#upd').onclick = () => { A.player.saveState(); w.postMessage('skip-waiting'); };
 }
 
 // ---------------------------------------------------------------- mulai
@@ -462,7 +464,7 @@ async function boot() {
   library.addEventListener('scan', (e) => {
     const b = $('#banner'); const s = e.detail;
     if (s) { b.hidden = false; b.dataset.kind = 'scan'; b.innerHTML = `${icon('refresh')}<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.label)}</span><b style="flex:none">${s.total ? `${Math.min(s.done + 1, s.total)}/${s.total}` : ''}</b>${s.total ? `<div class="progress" style="position:absolute;left:14px;right:14px;bottom:6px;margin:0"><i style="width:${s.done / s.total * 100}%"></i></div>` : ''}`; b.style.position = 'relative'; }
-    else if (b.dataset.kind === 'scan') { b.hidden = true; b.dataset.kind = ''; checkHandleTracks(); }
+    else if (b.dataset.kind === 'scan') { b.hidden = true; b.dataset.kind = ''; checkHandleTracks(); U.reshowBanner(); }
   });
   playlists.addEventListener('change', () => { buildSidePlaylists(); if (A.route.startsWith('playlist')) softRefresh(); });
 
@@ -485,6 +487,8 @@ async function boot() {
 
   render(); updateBar(); updateStatus();
   checkPermissions(); checkHandleTracks();
+  const newUser = !library.list().length; // dinilai saat aplikasi dibuka
+  setTimeout(() => U.whatsNew(newUser), 1200);
   if (new URLSearchParams(location.search).get('aksi') === 'acak') { history.replaceState(null, '', location.pathname); A.action('shuffle'); }
   // folder dipindai ulang otomatis bila izin masih berlaku (memantau perubahan folder)
   setTimeout(async () => { for (const f of library.folders.values()) if ((await library.folderPermission(f)) === 'granted') library.scanFolder(f).catch(() => {}); }, 1500);
