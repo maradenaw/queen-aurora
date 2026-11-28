@@ -2,6 +2,24 @@
   "app": "Queen Aurora Music Player",
   "releases": [
     {
+      "version": "1.7.1",
+      "date": "2026-11-29",
+      "title": "Banner selalu di paling atas",
+      "items": [
+        "Banner kini selalu berada paling atas di Beranda, Cari, Radio, dan Pengaturan, di komputer maupun HP",
+        "Beranda yang masih kosong juga menampilkan banner",
+        "Halaman Streaming tetap bebas banner"
+      ],
+      "en": {
+        "title": "Banners always on top",
+        "items": [
+          "The banner now always sits at the very top of Home, Search, Radio, and Settings, on computers and phones",
+          "Home shows the banner even before you add music",
+          "The Streaming page stays banner-free"
+        ]
+      }
+    },
+    {
       "version": "1.7.0",
       "date": "2026-11-29",
       "title": "Menu lebih ringkas dan pemutaran yang saling menunggu",
