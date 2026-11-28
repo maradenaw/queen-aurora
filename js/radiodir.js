@@ -37,10 +37,18 @@ export async function popular(countrycode = '', limit = 40) {
   if (countrycode) q.set('countrycode', countrycode); else q.set('is_https', 'true');
   return dedupe((await api('/json/stations/search?' + q)).map(toStation)).slice(0, limit);
 }
+/** Cari per kata: "gen fm" menemukan "Gen 98.7 FM Jakarta". */
 export async function search(name, countrycode = '') {
-  const q = new URLSearchParams({ name, order: 'clickcount', reverse: 'true', limit: '50', hidebroken: 'true' });
+  const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const words = norm(name).split(' ').filter(Boolean);
+  if (!words.length) return [];
+  const key = [...words].sort((a, b) => b.length - a.length)[0]; // kata terpanjang paling spesifik
+  const q = new URLSearchParams({ name: key, order: 'clickcount', reverse: 'true', limit: '200', hidebroken: 'true' });
   if (countrycode) q.set('countrycode', countrycode);
-  return dedupe((await api('/json/stations/search?' + q)).map(toStation));
+  const all = dedupe((await api('/json/stations/search?' + q)).map(toStation));
+  const score = (s) => { const n = ' ' + norm(s.name) + ' '; if (!words.every(w => n.includes(w))) return -1; return words.filter(w => n.includes(' ' + w + ' ')).length; };
+  const hit = all.map(s => [score(s), s]).filter(x => x[0] >= 0).sort((a, b) => b[0] - a[0]).map(x => x[1]); // kata utuh lebih dulu
+  return (hit.length ? hit : all).slice(0, 50);
 }
 /** Memberi tahu direktori bahwa stasiun diputar (membantu peringkat stasiun populer). */
 export function click(rbId) { if (rbId) api('/json/url/' + encodeURIComponent(rbId)).catch(() => {}); }
