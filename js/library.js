@@ -1,6 +1,14 @@
 // Queen Aurora — perpustakaan musik lokal
 import { db, uid } from './db.js';
 import { parseAudio, guessFromName, isHiRes, formatName } from './metadata.js';
+import { t as T } from './i18n.js';
+
+// nama pengganti untuk lagu tanpa tag: disimpan apa adanya, ditampilkan sesuai bahasa aktif
+const UNKNOWN = { artist: ['Artis tidak dikenal', 'Unknown artist'], album: ['Album tidak dikenal', 'Unknown album'] };
+function localize(t) {
+  for (const k of ['artist', 'album']) if (UNKNOWN[k].includes(t[k])) t[k] = T(UNKNOWN[k][0]);
+  return t;
+}
 
 export const AUDIO_EXT = /\.(mp3|m4a|m4b|aac|mp4|flac|wav|wave|aif|aiff|aifc|ogg|oga|opus|webm|caf)$/i;
 const LRC_EXT = /\.lrc$/i;
@@ -26,7 +34,7 @@ class Library extends EventTarget {
 
   async load() {
     const [tracks, folders] = await Promise.all([db.all('tracks'), db.all('folders')]);
-    tracks.forEach(t => this.tracks.set(t.id, t));
+    tracks.forEach(t => this.tracks.set(t.id, localize(t)));
     folders.forEach(f => this.folders.set(f.id, f));
     this.changed();
   }
@@ -75,8 +83,8 @@ class Library extends EventTarget {
 
   /** Pindai folder secara bertahap: hanya file baru/berubah yang dibaca ulang. File asli tidak pernah diubah. */
   async scanFolder(folder) {
-    if ((await this.folderPermission(folder, true)) !== 'granted') throw new Error('Izin folder ditolak');
-    this.scanning = { done: 0, total: 0, label: `Memindai ${folder.name}…` };
+    if ((await this.folderPermission(folder, true)) !== 'granted') throw new Error(T('Izin folder ditolak'));
+    this.scanning = { done: 0, total: 0, label: T('Memindai {x}…', { x: folder.name }) };
     this.emit('scan', this.scanning);
     const found = []; const lrcs = new Set();
     const walk = async (dir, prefix) => {
@@ -87,7 +95,7 @@ class Library extends EventTarget {
         else if (AUDIO_EXT.test(name)) found.push({ path, h });
         else if (LRC_EXT.test(name)) lrcs.add(path.replace(LRC_EXT, '').toLowerCase());
       }
-      this.scanning.label = `Memindai ${folder.name}… ${found.length} file`;
+      this.scanning.label = T('Memindai {x}…', { x: folder.name }) + ' ' + T('{n} file', { n: found.length });
       this.emit('scan', this.scanning);
     };
     await walk(folder.handle, '');
@@ -123,7 +131,7 @@ class Library extends EventTarget {
     return added;
   }
 
-  async commit(batch) { batch.forEach(t => this.tracks.set(t.id, t)); await db.putMany('tracks', batch); }
+  async commit(batch) { batch.forEach(t => this.tracks.set(t.id, localize(t))); await db.putMany('tracks', batch); }
 
   // ---------------------------------------------------------------- file tunggal / impor
   /** Desktop: simpan "pegangan" file (tanpa menyalin). */
@@ -140,7 +148,7 @@ class Library extends EventTarget {
   async ingest(items, source) {
     this.lastFailed = [];
     if (!items.length) return 0;
-    this.scanning = { done: 0, total: items.length, label: source === 'blob' ? 'Mengimpor lagu…' : 'Menambahkan lagu…' };
+    this.scanning = { done: 0, total: items.length, label: T(source === 'blob' ? 'Mengimpor lagu…' : 'Menambahkan lagu…') };
     this.emit('scan', this.scanning);
     const sig = new Set(this.list().map(t => t.name + '|' + t.size));
     let added = 0;
@@ -149,17 +157,17 @@ class Library extends EventTarget {
       try {
         const file = it.f || await it.h.getFile();
         name = file.name;
-        this.scanning.label = `Mengimpor ${name}`; this.emit('scan', this.scanning);
+        this.scanning.label = T('Mengimpor {x}', { x: name }); this.emit('scan', this.scanning);
         if (!sig.has(file.name + '|' + file.size)) {
           const id = uid();
           let src = file;
           if (source === 'blob') {
             // HP: baca isi file SEKALI ke memori. Di Android, izin baca file dari pemilih file bisa
             // kedaluwarsa bila file dibaca berulang kali; salinan di memori selalu bisa dibaca.
-            const bytes = await withTimeout(file.arrayBuffer(), 90000, 'file terlalu lama dibaca');
+            const bytes = await withTimeout(file.arrayBuffer(), 90000, T('file terlalu lama dibaca'));
             src = new File([bytes], file.name, { type: file.type || guessMime(file.name), lastModified: file.lastModified });
           }
-          const t = await withTimeout(this.buildTrack(src, { id, source, path: file.name }), 30000, 'membaca info lagu terlalu lama');
+          const t = await withTimeout(this.buildTrack(src, { id, source, path: file.name }), 30000, T('membaca info lagu terlalu lama'));
           if (source === 'blob') await db.put('blobs', src, id);
           else await db.put('handles', it.h, id);
           await this.commit([t]); // simpan per lagu: lagu yang sudah masuk tidak hilang bila ada yang gagal
@@ -167,9 +175,9 @@ class Library extends EventTarget {
         }
       } catch (e) {
         console.warn('impor gagal', name, e);
-        const reason = e && e.name === 'QuotaExceededError' ? 'penyimpanan perangkat penuh'
-          : e && e.name === 'NotReadableError' ? 'file tidak dapat dibaca (coba pilih ulang dari penyimpanan internal)'
-          : (e && e.message) || 'tidak diketahui';
+        const reason = e && e.name === 'QuotaExceededError' ? T('penyimpanan perangkat penuh')
+          : e && e.name === 'NotReadableError' ? T('file tidak dapat dibaca (coba pilih ulang dari penyimpanan internal)')
+          : (e && e.message && T(e.message)) || T('tidak diketahui');
         this.lastFailed.push({ name, reason });
         if (e && e.name === 'QuotaExceededError') { this.scanning.done = this.scanning.total; break; }
       }
@@ -189,8 +197,8 @@ class Library extends EventTarget {
     return {
       ...base,
       name: file.name, size: file.size, mtime: file.lastModified,
-      title: m.title || g.title, artist: m.artist || g.artist || 'Artis tidak dikenal',
-      album: m.album || (base.path && base.path.includes('/') ? base.path.split('/').slice(-2, -1)[0] : 'Album tidak dikenal'),
+      title: m.title || g.title, artist: m.artist || g.artist || UNKNOWN.artist[0],
+      album: m.album || (base.path && base.path.includes('/') ? base.path.split('/').slice(-2, -1)[0] : UNKNOWN.album[0]),
       albumArtist: m.albumArtist || null, genre: m.genre || null, year: m.year || null,
       trackNo: m.track || g.track || null, discNo: m.disc || null,
       duration: m.tech.duration, tech: m.tech, replayGain: m.replayGain, lyrics: m.lyrics || null,
@@ -233,25 +241,25 @@ class Library extends EventTarget {
   async getFile(t, ask = true) {
     if (t.source === 'blob') {
       const b = await db.get('blobs', t.id);
-      if (!b) throw Object.assign(new Error('Salinan lagu tidak ditemukan'), { code: 'missing' });
+      if (!b) throw Object.assign(new Error(T('Salinan lagu tidak ditemukan')), { code: 'missing' });
       return b;
     }
     if (t.source === 'handle') {
       const h = await db.get('handles', t.id);
-      if (!h) throw Object.assign(new Error('File tidak ditemukan'), { code: 'missing' });
+      if (!h) throw Object.assign(new Error(T('File tidak ditemukan')), { code: 'missing' });
       let p = await h.queryPermission({ mode: 'read' });
       if (p !== 'granted' && ask) p = await h.requestPermission({ mode: 'read' });
-      if (p !== 'granted') throw Object.assign(new Error('Izin file belum diberikan'), { code: 'permission' });
+      if (p !== 'granted') throw Object.assign(new Error(T('Izin file belum diberikan')), { code: 'permission' });
       return h.getFile();
     }
     const folder = this.folders.get(t.folderId);
-    if (!folder) throw Object.assign(new Error('Folder sudah dihapus dari pustaka'), { code: 'missing' });
-    if ((await this.folderPermission(folder, ask)) !== 'granted') throw Object.assign(new Error('Izin folder belum diberikan'), { code: 'permission' });
+    if (!folder) throw Object.assign(new Error(T('Folder sudah dihapus dari pustaka')), { code: 'missing' });
+    if ((await this.folderPermission(folder, ask)) !== 'granted') throw Object.assign(new Error(T('Izin folder belum diberikan')), { code: 'permission' });
     try {
       return await (await resolvePath(folder.handle, t.path)).getFile();
     } catch (e) {
       await this.update(t.id, { missing: true });
-      throw Object.assign(new Error('File sudah dipindah atau dihapus'), { code: 'missing' });
+      throw Object.assign(new Error(T('File sudah dipindah atau dihapus')), { code: 'missing' });
     }
   }
 
