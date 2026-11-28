@@ -552,4 +552,3 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;border
 .sx-eq{display:none;position:absolute;inset:0;border-radius:inherit;background:rgba(0,0,0,.55);color:var(--gold);place-items:center}
 .sx-eq .ic{width:22px;height:22px}
 .sx-item.live .sx-eq{display:grid}
-.home-tiles + .board{margin:16px 0 4px}
