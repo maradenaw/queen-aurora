@@ -87,6 +87,7 @@ function run(c) {
 /** Pasang papan kampanye di bagian atas tampilan halaman. */
 export function mountBoard(page, host) {
   stop();
+  if (page === 'streaming') return; // halaman Streaming bebas banner
   lastPage = page; lastHost = host;
   slides = forPage(page);
   if (!slides.length || !host) return;
