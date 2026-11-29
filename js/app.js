@@ -15,7 +15,7 @@ import { PROVIDERS as SXP } from './streaming.js';
 const SX_NAME = (k) => SXP[k]?.name || k;
 import { t as T, translateStatic, LANG } from './i18n.js';
 
-A.version = '1.7.3';
+A.version = '1.7.4';
 const DEFAULTS = {
   theme: 'dark', profile: 'adaptive', minimalPath: true, volume: 0.8, muted: false,
   eqEnabled: false, eq: [...EQ_PRESETS.Flat], preamp: 0, eqPreset: 'Flat', eqCustom: {}, clipGuard: true,
@@ -68,9 +68,9 @@ function armBack() {
   // tombol Esc pada keyboard juga memicu CloseWatcher; Esc sudah ditangani sendiri, jadi diabaikan di sini
   try { cw = new CloseWatcher(); cw.onclose = () => { cw = null; if (performance.now() - lastEsc < 400) armBack(); else backPressed(); }; } catch (e) { cw = null; }
 }
+// petunjuk tampil setiap kali kembali ditekan di Beranda, agar pengguna tahu aplikasi tidak macet
 function backHint() {
-  let seen = false; try { seen = localStorage.getItem('qa-back-hint') === '1'; } catch (e) {}
-  if (!seen && matchMedia('(pointer: coarse)').matches) { toast(T('Tekan tombol Home untuk keluar ke layar utama. Musik tetap menyala.'), 5000); try { localStorage.setItem('qa-back-hint', '1'); } catch (e) {} }
+  if (matchMedia('(pointer: coarse)').matches) toast(T('Tekan tombol Home untuk keluar ke layar utama. Musik tetap menyala.'), 3500);
 }
 function backPressed() {
   if (onBack()) { armBack(); return; }
