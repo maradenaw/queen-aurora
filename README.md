@@ -49,6 +49,7 @@ Menu **Streaming** menyimpan tautan lagu, album, dan playlist dari **Spotify, Yo
 - Bar pemutar di bawah ikut mengendalikan Spotify, YouTube, dan SoundCloud. Deezer dan Apple Music tidak menyediakan kendali dari luar, jadi jedanya manual.
 - Aturan akun penyedia tetap berlaku. Di Spotify, lagu penuh lewat pemutar sematan hanya untuk akun Premium yang sudah masuk di browser yang sama; selain itu hanya cuplikan. Tombol **Buka di Spotify/YouTube** membuka lagu langsung di aplikasi layanan.
 - Iklan di dalam pemutar berasal dari layanan penyedia dan tidak boleh dihalangi. Halaman Streaming sendiri bebas banner.
+- **Lampu jaringan** di samping judul menu Streaming dan Radio: **hijau** = internet tersambung, **kuning** = sedang memeriksa atau koneksi lambat, **merah** = internet terputus (termasuk Wi-Fi yang tersambung tetapi tidak ada internet). Lampu berubah otomatis. Radio yang terputus karena jaringan disambung lagi otomatis begitu internet pulih; lagu di perangkat tetap bisa diputar saat offline.
 
 ## 5. Banner
 

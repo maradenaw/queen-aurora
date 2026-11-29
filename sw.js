@@ -1,11 +1,11 @@
 // Queen Aurora — service worker: aplikasi tetap terbuka cepat dan bisa dipakai tanpa internet.
 // Musik tidak pernah melewati atau disimpan oleh service worker.
-const VERSION = 'qa-1.8.1';
-const APP_VERSION = '1.8.1';
+const VERSION = 'qa-1.9.0';
+const APP_VERSION = '1.9.0';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/ui.js', './js/views.js', './js/db.js', './js/library.js', './js/metadata.js',
-  './js/queue.js', './js/player.js', './js/playlists.js', './js/audio.js', './js/visualizer.js', './js/radiodir.js', './js/i18n.js', './js/lang-en.js', './js/board.js', './js/streaming.js', './js/streamhost.js', './campaigns.json', './js/updates.js',
+  './js/queue.js', './js/player.js', './js/playlists.js', './js/audio.js', './js/visualizer.js', './js/radiodir.js', './js/i18n.js', './js/lang-en.js', './js/board.js', './js/streaming.js', './js/streamhost.js', './js/net.js', './campaigns.json', './js/updates.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-64.png',
 ];
 self.addEventListener('install', (e) => {

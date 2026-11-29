@@ -2,6 +2,24 @@
   "app": "Queen Aurora Music Player",
   "releases": [
     {
+      "version": "1.9.0",
+      "date": "2026-11-29",
+      "title": "Lampu indikator jaringan di Streaming dan Radio",
+      "items": [
+        "Menu Streaming dan Radio kini punya lampu status internet: hijau saat tersambung, kuning saat memeriksa atau koneksi lambat, merah saat terputus",
+        "Lampu berubah otomatis begitu internet putus atau tersambung lagi, termasuk saat Wi-Fi tersambung tetapi tidak ada internet",
+        "Bila koneksi putus saat radio diputar, siaran disambung lagi otomatis begitu internet pulih"
+      ],
+      "en": {
+        "title": "Network indicator on Streaming and Radio",
+        "items": [
+          "The Streaming and Radio menus now show an internet status light: green when connected, yellow while checking or when the connection is slow, red when offline",
+          "The light changes automatically as soon as the internet drops or comes back, including when Wi-Fi is connected but has no internet",
+          "If the connection drops while a radio station is playing, it reconnects automatically once the internet is back"
+        ]
+      }
+    },
+    {
       "version": "1.8.1",
       "date": "2026-11-29",
       "title": "Mini player lebih mudah dipakai di Mac dan Windows",
