@@ -2,6 +2,22 @@
   "app": "Queen Aurora Music Player",
   "releases": [
     {
+      "version": "1.7.3",
+      "date": "2026-11-29",
+      "title": "Layar tetap diam saat menekan kembali",
+      "items": [
+        "Di HP, tombol atau gestur kembali di Beranda kini tidak lagi menggeser layar seolah-olah aplikasi akan keluar; layar tetap diam dan musik tetap menyala",
+        "Tombol kembali kini bisa ditekan berkali-kali di Beranda tanpa aplikasi tertutup"
+      ],
+      "en": {
+        "title": "The screen stays still when you press back",
+        "items": [
+          "On phones, the back button or gesture on Home no longer slides the screen as if the app were closing; the screen stays still and your music keeps playing",
+          "You can now press back as many times as you like on Home without the app closing"
+        ]
+      }
+    },
+    {
       "version": "1.7.2",
       "date": "2026-11-29",
       "title": "Tombol kembali tidak lagi menutup aplikasi",
