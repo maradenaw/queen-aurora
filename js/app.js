@@ -15,7 +15,7 @@ import { PROVIDERS as SXP } from './streaming.js';
 const SX_NAME = (k) => SXP[k]?.name || k;
 import { t as T, translateStatic, LANG } from './i18n.js';
 
-A.version = '1.7.4';
+A.version = '1.8.0';
 const DEFAULTS = {
   theme: 'dark', profile: 'adaptive', minimalPath: true, volume: 0.8, muted: false,
   eqEnabled: false, eq: [...EQ_PRESETS.Flat], preamp: 0, eqPreset: 'Flat', eqCustom: {}, clipGuard: true,
@@ -437,9 +437,31 @@ async function openMini() {
     d.head.appendChild(st);
     d.body.innerHTML = `<div class="mini"><div class="art" id="mArt">${icon('song')}</div><div class="m"><b id="mT"></b><span id="mA"></span><div class="bar"><i id="mBar"></i></div><div class="c"><button class="icon-btn" id="mPrev">${icon('prev')}</button><button class="play-btn" id="mPlay"></button><button class="icon-btn" id="mNext">${icon('next')}</button></div></div></div>`;
     d.getElementById('mPlay').onclick = () => A.togglePlay(); d.getElementById('mNext').onclick = () => A.player.next(); d.getElementById('mPrev').onclick = () => A.player.prev();
-    miniWin.addEventListener('pagehide', () => { miniWin = null; });
+    miniWin.addEventListener('pagehide', () => { miniWin = null; restoreMain(); });
     miniUpdate(true);
+    minimizeMain();
   } catch (e) { miniWin = null; toast(T('Mini player tidak dapat dibuka: {x}', { x: e.message })); }
+}
+// Mini player dibuka → jendela utama otomatis di-minimize; mini player ditutup → jendela utama muncul lagi.
+// Memakai window.minimize()/restore() (Chrome 155+, aplikasi terpasang, izin "Kelola jendela").
+let minimizedByMini = false;
+async function windowPermission(ask) {
+  if (typeof window.minimize !== 'function') return 'unsupported';
+  try { const st = await navigator.permissions.query({ name: 'window-management' }); if (st.state !== 'prompt' || !ask) return st.state; } catch (e) {}
+  try { await window.getScreenDetails(); return 'granted'; } catch (e) { return 'denied'; }
+}
+async function minimizeMain() {
+  const perm = await windowPermission(true);
+  if (perm === 'granted') {
+    try { await window.minimize(); minimizedByMini = true; return; } catch (e) { /* bukan aplikasi terpasang */ }
+  }
+  if (perm === 'unsupported') return; // browser lama: jendela utama tetap terbuka seperti sebelumnya
+  toast(T('Agar jendela utama tersembunyi otomatis saat mini player dipakai, izinkan "Kelola jendela" untuk Queen Aurora.'), 6000);
+}
+async function restoreMain() {
+  if (!minimizedByMini) return; minimizedByMini = false;
+  try { await window.restore(); } catch (e) {}
+  try { window.focus(); } catch (e) {}
 }
 async function miniUpdate(full = false) {
   if (!miniWin) return; const d = miniWin.document; const p = A.player, t = p.track;
