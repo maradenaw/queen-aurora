@@ -735,5 +735,7 @@ export const EN = {
  ],
  "Jeda pemutar {x} secara manual di halaman Streaming.": "Pause the {x} player manually on the Streaming page.",
  "Tekan tombol Home untuk keluar ke layar utama. Musik tetap menyala.": "Press the Home button to go to your home screen. Your music keeps playing.",
- "Agar jendela utama tersembunyi otomatis saat mini player dipakai, izinkan \"Kelola jendela\" untuk Queen Aurora.": "To hide the main window automatically while the mini player is in use, allow \"Window management\" for Queen Aurora."
+ "Agar jendela utama tersembunyi otomatis saat mini player dipakai, izinkan \"Kelola jendela\" untuk Queen Aurora.": "To hide the main window automatically while the mini player is in use, allow \"Window management\" for Queen Aurora.",
+ "Buka Queen Aurora": "Open Queen Aurora",
+ "Tekan {k} untuk menyembunyikan jendela utama. Mini player tetap tampil; tutup mini player untuk kembali.": "Press {k} to hide the main window. The mini player stays on screen; close it to come back."
 };
