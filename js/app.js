@@ -15,7 +15,7 @@ import { PROVIDERS as SXP } from './streaming.js';
 const SX_NAME = (k) => SXP[k]?.name || k;
 import { t as T, translateStatic, LANG } from './i18n.js';
 
-A.version = '1.8.0';
+A.version = '1.8.1';
 const DEFAULTS = {
   theme: 'dark', profile: 'adaptive', minimalPath: true, volume: 0.8, muted: false,
   eqEnabled: false, eq: [...EQ_PRESETS.Flat], preamp: 0, eqPreset: 'Flat', eqCustom: {}, clipGuard: true,
@@ -435,8 +435,9 @@ async function openMini() {
     [...document.styleSheets].forEach(ss => { try { const st = d.createElement('style'); st.textContent = [...ss.cssRules].map(r => r.cssText).join('\n'); d.head.appendChild(st); } catch (e) {} });
     const st = d.createElement('style'); st.textContent = `body{overflow:hidden;background:var(--bg2)}.mini{display:flex;gap:12px;align-items:center;padding:12px;height:100vh}.mini .art{width:88px;height:88px;border-radius:12px}.mini .m{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.mini b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mini span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mini .c{display:flex;gap:4px;align-items:center}.mini .bar{height:3px;border-radius:3px;background:var(--line2);overflow:hidden}.mini .bar i{display:block;height:100%;background:var(--gold);width:0}@media (max-height:100px){.mini .art{width:56px;height:56px}}`;
     d.head.appendChild(st);
-    d.body.innerHTML = `<div class="mini"><div class="art" id="mArt">${icon('song')}</div><div class="m"><b id="mT"></b><span id="mA"></span><div class="bar"><i id="mBar"></i></div><div class="c"><button class="icon-btn" id="mPrev">${icon('prev')}</button><button class="play-btn" id="mPlay"></button><button class="icon-btn" id="mNext">${icon('next')}</button></div></div></div>`;
+    d.body.innerHTML = `<div class="mini"><div class="art" id="mArt">${icon('song')}</div><div class="m"><b id="mT"></b><span id="mA"></span><div class="bar"><i id="mBar"></i></div><div class="c"><button class="icon-btn" id="mPrev">${icon('prev')}</button><button class="play-btn" id="mPlay"></button><button class="icon-btn" id="mNext">${icon('next')}</button><button class="icon-btn" id="mOpen" title="${T('Buka Queen Aurora')}" aria-label="${T('Buka Queen Aurora')}">${icon('expand')}</button></div></div></div>`;
     d.getElementById('mPlay').onclick = () => A.togglePlay(); d.getElementById('mNext').onclick = () => A.player.next(); d.getElementById('mPrev').onclick = () => A.player.prev();
+    d.getElementById('mOpen').onclick = () => { try { window.focus(); } catch (e) {} miniWin && miniWin.close(); };
     miniWin.addEventListener('pagehide', () => { miniWin = null; restoreMain(); });
     miniUpdate(true);
     minimizeMain();
@@ -450,17 +451,21 @@ async function windowPermission(ask) {
   try { const st = await navigator.permissions.query({ name: 'window-management' }); if (st.state !== 'prompt' || !ask) return st.state; } catch (e) {}
   try { await window.getScreenDetails(); return 'granted'; } catch (e) { return 'denied'; }
 }
+const minKey = () => (/Mac/.test(navigator.userAgent) ? '⌘ + M' : /Win/.test(navigator.userAgent) ? 'Windows + ↓' : '');
 async function minimizeMain() {
   const perm = await windowPermission(true);
   if (perm === 'granted') {
-    try { await window.minimize(); minimizedByMini = true; return; } catch (e) { /* bukan aplikasi terpasang */ }
+    try { await window.minimize(); minimizedByMini = true; return; } catch (e) { /* browser belum mengizinkan minimize otomatis untuk jendela ini */ }
+  } else if (perm === 'denied') {
+    toast(T('Agar jendela utama tersembunyi otomatis saat mini player dipakai, izinkan "Kelola jendela" untuk Queen Aurora.'), 6000); return;
   }
-  if (perm === 'unsupported') return; // browser lama: jendela utama tetap terbuka seperti sebelumnya
-  toast(T('Agar jendela utama tersembunyi otomatis saat mini player dipakai, izinkan "Kelola jendela" untuk Queen Aurora.'), 6000);
+  // Chrome di Mac/Windows belum membuka minimize otomatis untuk semua pengguna: beri jalan pintas keyboard
+  const k = minKey();
+  if (k) toast(T('Tekan {k} untuk menyembunyikan jendela utama. Mini player tetap tampil; tutup mini player untuk kembali.', { k }), 7000);
 }
 async function restoreMain() {
-  if (!minimizedByMini) return; minimizedByMini = false;
-  try { await window.restore(); } catch (e) {}
+  const was = minimizedByMini; minimizedByMini = false;
+  if (was) { try { await window.restore(); } catch (e) {} }
   try { window.focus(); } catch (e) {}
 }
 async function miniUpdate(full = false) {
