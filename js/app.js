@@ -15,7 +15,7 @@ import { PROVIDERS as SXP } from './streaming.js';
 const SX_NAME = (k) => SXP[k]?.name || k;
 import { t as T, translateStatic, LANG } from './i18n.js';
 
-A.version = '1.7.2';
+A.version = '1.7.3';
 const DEFAULTS = {
   theme: 'dark', profile: 'adaptive', minimalPath: true, volume: 0.8, muted: false,
   eqEnabled: false, eq: [...EQ_PRESETS.Flat], preamp: 0, eqPreset: 'Flat', eqCustom: {}, clipGuard: true,
@@ -34,6 +34,7 @@ A.go = (route, { push = true } = {}) => {
   V.exitSelect();
   if (push && route !== A.route) { stack.push(A.route); if (stack.length > 30) stack.shift(); }
   A.route = route; render(); $('#scroll').scrollTop = 0;
+  armBack();
 };
 function back() { const r = stack.pop(); A.go(r || 'home', { push: false }); }
 
@@ -57,18 +58,36 @@ function topUpBack() {
   if (depth >= DEPTH || (navigator.userActivation && !navigator.userActivation.isActive)) return;
   depth++; history.pushState({ qa: 'g', d: depth }, '');
 }
+// HP (Chrome Android 120+): tombol/gestur kembali ditangkap lewat CloseWatcher, bukan riwayat browser,
+// sehingga layar tidak ikut bergeser (tidak ada animasi "keluar") dan tidak ada batas jumlah tekan.
+const useCW = 'CloseWatcher' in window && matchMedia('(pointer: coarse)').matches;
+let cw = null, lastEsc = -1e9;
+addEventListener('keydown', (e) => { if (e.key === 'Escape') lastEsc = performance.now(); }, true);
+function armBack() {
+  if (!useCW || cw) return;
+  // tombol Esc pada keyboard juga memicu CloseWatcher; Esc sudah ditangani sendiri, jadi diabaikan di sini
+  try { cw = new CloseWatcher(); cw.onclose = () => { cw = null; if (performance.now() - lastEsc < 400) armBack(); else backPressed(); }; } catch (e) { cw = null; }
+}
+function backHint() {
+  let seen = false; try { seen = localStorage.getItem('qa-back-hint') === '1'; } catch (e) {}
+  if (!seen && matchMedia('(pointer: coarse)').matches) { toast(T('Tekan tombol Home untuk keluar ke layar utama. Musik tetap menyala.'), 5000); try { localStorage.setItem('qa-back-hint', '1'); } catch (e) {} }
+}
+function backPressed() {
+  if (onBack()) { armBack(); return; }
+  if (standalone()) { backHint(); armBack(); } // di Beranda: aplikasi tetap terbuka, layar diam
+  else history.back(); // di tab browser biasa: dari Beranda keluar ke situs sebelumnya
+}
+A.backPress = () => (cw ? cw.requestClose() : history.back());
 function initBack() {
+  if (useCW) { armBack(); addEventListener('pointerup', armBack, { capture: true, passive: true }); return; }
   const st = history.state;
   if (st && st.qa === 'g') depth = st.d; else history.replaceState({ qa: 'g', d: 0 }, '');
   addEventListener('popstate', (e) => {
     const st = e.state || history.state;
     depth = st && st.qa === 'g' ? st.d : 0;
     if (onBack()) return;
-    if (standalone()) {
-      // di Beranda aplikasi tetap terbuka (tidak ditutup); petunjuk ditampilkan sekali
-      let seen = false; try { seen = localStorage.getItem('qa-back-hint') === '1'; } catch (e) {}
-      if (!seen && matchMedia('(pointer: coarse)').matches) { toast(T('Tekan tombol Home untuk keluar ke layar utama. Musik tetap menyala.'), 5000); try { localStorage.setItem('qa-back-hint', '1'); } catch (e) {} }
-    } else history.go(-(depth + 1)); // di tab browser biasa: dari Beranda kembali ke situs sebelumnya
+    if (standalone()) backHint(); // di Beranda aplikasi tetap terbuka (tidak ditutup)
+    else history.go(-(depth + 1)); // di tab browser biasa: dari Beranda kembali ke situs sebelumnya
   });
   const o = { capture: true, passive: true };
   addEventListener('pointerdown', (e) => { cancelled = false; if (e.pointerType === 'mouse') topUpBack(); }, o);
