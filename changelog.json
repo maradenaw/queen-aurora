@@ -2,6 +2,24 @@
   "app": "Queen Aurora Music Player",
   "releases": [
     {
+      "version": "1.8.0",
+      "date": "2026-11-29",
+      "title": "Mini player menyembunyikan jendela utama",
+      "items": [
+        "Di komputer, membuka mini player kini otomatis me-minimize jendela utama Queen Aurora",
+        "Menutup mini player otomatis memunculkan kembali jendela utama",
+        "Butuh Chrome atau Edge versi terbaru, aplikasi yang sudah terpasang, dan izin \"Kelola jendela\" yang diminta sekali saat pertama dipakai"
+      ],
+      "en": {
+        "title": "The mini player hides the main window",
+        "items": [
+          "On computers, opening the mini player now minimizes the main Queen Aurora window automatically",
+          "Closing the mini player brings the main window back automatically",
+          "Requires the latest Chrome or Edge, the installed app, and the \"Window management\" permission, asked once the first time"
+        ]
+      }
+    },
+    {
       "version": "1.7.4",
       "date": "2026-11-29",
       "title": "Petunjuk tombol Home selalu tampil",
