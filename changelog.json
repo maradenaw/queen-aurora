@@ -2,6 +2,20 @@
   "app": "Queen Aurora Music Player",
   "releases": [
     {
+      "version": "1.7.4",
+      "date": "2026-11-29",
+      "title": "Petunjuk tombol Home selalu tampil",
+      "items": [
+        "Setiap kali tombol kembali ditekan di Beranda, muncul petunjuk untuk menekan tombol Home agar keluar ke layar utama sementara musik atau radio tetap menyala"
+      ],
+      "en": {
+        "title": "The Home button tip always shows",
+        "items": [
+          "Every time you press back on Home, a tip reminds you to press the Home button to go to your home screen while your music or radio keeps playing"
+        ]
+      }
+    },
+    {
       "version": "1.7.3",
       "date": "2026-11-29",
       "title": "Layar tetap diam saat menekan kembali",
