@@ -12,10 +12,11 @@ import * as U from './updates.js';
 import { loadCampaigns } from './board.js';
 import { host as SH } from './streamhost.js';
 import { PROVIDERS as SXP } from './streaming.js';
+import { net } from './net.js';
 const SX_NAME = (k) => SXP[k]?.name || k;
 import { t as T, translateStatic, LANG } from './i18n.js';
 
-A.version = '1.8.1';
+A.version = '1.9.0';
 const DEFAULTS = {
   theme: 'dark', profile: 'adaptive', minimalPath: true, volume: 0.8, muted: false,
   eqEnabled: false, eq: [...EQ_PRESETS.Flat], preamp: 0, eqPreset: 'Flat', eqCustom: {}, clipGuard: true,
@@ -126,7 +127,23 @@ function render() {
     default: V.renderHome();
   }
   if (stack.length && !TOP.includes(top) && top !== 'library') $('#backBtn').hidden = false;
+  netPill(top === 'streaming' || top === 'radio');
 }
+
+// ---------------------------------------------------------------- indikator jaringan (Streaming & Radio)
+const NET_LABEL = { online: 'Online', weak: 'Koneksi lemah', checking: 'Memeriksa…', offline: 'Offline' };
+const NET_TIP = { online: 'Internet tersambung', weak: 'Internet tersambung, tetapi lambat. Siaran bisa tersendat.', checking: 'Sedang memeriksa koneksi internet…', offline: 'Internet terputus. Streaming dan radio tidak dapat diputar.' };
+function netPill(show) {
+  let el = $('#netPill');
+  if (!el) {
+    el = document.createElement('span'); el.id = 'netPill'; el.className = 'net-pill'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+    el.innerHTML = '<i></i><b></b>'; $('#viewTitle').after(el);
+  }
+  if (show !== undefined) { el.hidden = !show; net.watch(show); }
+  const s = net.state; el.dataset.net = s; el.querySelector('b').textContent = T(NET_LABEL[s]); el.title = T(NET_TIP[s]);
+}
+A.net = net;
+
 A.refresh = () => { const y = $('#scroll').scrollTop; render(); $('#scroll').scrollTop = y; };
 let refreshT; const softRefresh = () => { clearTimeout(refreshT); refreshT = setTimeout(() => { if (!['settings', 'radio'].includes(A.route) && !document.querySelector('.sheet-root.open')) A.refresh(); }, 250); };
 
@@ -604,7 +621,30 @@ async function boot() {
   P.addEventListener('toast', (e) => toast(e.detail, 4500));
   P.addEventListener('lyrics', () => { if (!$('#np').hidden && npTab === 'lyrics') renderNpPanel(); });
   P.addEventListener('needs-permission', () => { checkPermissions(); toast(T('Klik "Izinkan" agar lagu dari folder bisa diputar.')); });
-  P.addEventListener('radio-error', (e) => { const s = e.detail; toast(`${s ? s.name + ': ' : ''}${T('siaran tidak dapat diputar. Mungkin stasiun sedang offline, alamatnya bukan stream audio, atau hanya tersedia lewat http. Coba stasiun lain di Radio → Jelajahi.')}`, 6500); if (A.route === 'radio') V.paintStations(); });
+  // radio: ingat apakah pengguna ingin siaran tetap jalan, agar bisa disambung lagi setelah koneksi pulih
+  let radioIntent = false, offAt = 0;
+  A.engine.addEventListener('radio-play', () => { radioIntent = true; });
+  A.engine.addEventListener('radio-pause', () => { radioIntent = false; net.stalled(false); });
+  A.engine.addEventListener('radio-waiting', () => net.stalled(true));
+  A.engine.addEventListener('radio-playing', () => net.stalled(false));
+  const onlineStuff = () => A.route === 'streaming' || A.route === 'radio' || P.mode === 'radio' || !!SH.item;
+  net.addEventListener('change', (e) => {
+    const { state, prev } = e.detail; netPill();
+    if (state === 'offline') {
+      offAt = Date.now();
+      if (onlineStuff()) toast(T('Koneksi internet terputus. Lagu di perangkat tetap bisa diputar.'), 4500);
+    } else if ((state === 'online' || state === 'weak') && offAt) {
+      offAt = 0;
+      const st = P.station;
+      if (radioIntent && P.mode === 'radio' && st) { // siaran langsung: sambung ulang agar tidak macet di sisa buffer
+        P.playStation(st); toast(T('Tersambung kembali. Melanjutkan {x}.', { x: st.name })); }
+      else if (onlineStuff()) toast(T('Internet tersambung kembali.'));
+    }
+  });
+  A.engine.addEventListener('radio-error', () => net.probe());
+  P.addEventListener('radio-error', (e) => { const s = e.detail;
+    if (!navigator.onLine || net.state === 'offline' || net.state === 'checking') { toast(`${s ? s.name + ': ' : ''}${T('siaran terputus karena koneksi internet. Akan disambung lagi otomatis saat koneksi pulih.')}`, 5000); if (A.route === 'radio') V.paintStations(); return; }
+    toast(`${s ? s.name + ': ' : ''}${T('siaran tidak dapat diputar. Mungkin stasiun sedang offline, alamatnya bukan stream audio, atau hanya tersedia lewat http. Coba stasiun lain di Radio → Jelajahi.')}`, 6500); if (A.route === 'radio') V.paintStations(); });
   P.addEventListener('played', () => { if (A.route === 'recent' || A.route === 'home') softRefresh(); });
   A.engine.addEventListener('device-lost', () => { toast(T('Perangkat audio terputus — beralih ke keluaran default.'), 4500); A.save(); });
   A.engine.addEventListener('play-error', (e) => { if (e.detail?.name === 'NotAllowedError') toast(T('Ketuk tombol putar untuk memulai.')); });

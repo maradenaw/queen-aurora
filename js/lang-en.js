@@ -737,5 +737,16 @@ export const EN = {
  "Tekan tombol Home untuk keluar ke layar utama. Musik tetap menyala.": "Press the Home button to go to your home screen. Your music keeps playing.",
  "Agar jendela utama tersembunyi otomatis saat mini player dipakai, izinkan \"Kelola jendela\" untuk Queen Aurora.": "To hide the main window automatically while the mini player is in use, allow \"Window management\" for Queen Aurora.",
  "Buka Queen Aurora": "Open Queen Aurora",
- "Tekan {k} untuk menyembunyikan jendela utama. Mini player tetap tampil; tutup mini player untuk kembali.": "Press {k} to hide the main window. The mini player stays on screen; close it to come back."
+ "Tekan {k} untuk menyembunyikan jendela utama. Mini player tetap tampil; tutup mini player untuk kembali.": "Press {k} to hide the main window. The mini player stays on screen; close it to come back.",
+ "Online": "Online",
+ "Offline": "Offline",
+ "Koneksi lemah": "Weak connection",
+ "Internet tersambung": "Connected to the internet",
+ "Internet tersambung, tetapi lambat. Siaran bisa tersendat.": "Connected, but the connection is slow. Playback may stutter.",
+ "Sedang memeriksa koneksi internet…": "Checking the internet connection…",
+ "Internet terputus. Streaming dan radio tidak dapat diputar.": "No internet. Streaming and radio can’t play.",
+ "Koneksi internet terputus. Lagu di perangkat tetap bisa diputar.": "Internet connection lost. Music on this device still plays.",
+ "Tersambung kembali. Melanjutkan {x}.": "Back online. Resuming {x}.",
+ "Internet tersambung kembali.": "Back online.",
+ "siaran terputus karena koneksi internet. Akan disambung lagi otomatis saat koneksi pulih.": "the broadcast dropped because of the internet connection. It will reconnect automatically when the connection is back."
 };
