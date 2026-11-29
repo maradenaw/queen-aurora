@@ -2,6 +2,22 @@
   "app": "Queen Aurora Music Player",
   "releases": [
     {
+      "version": "1.7.2",
+      "date": "2026-11-29",
+      "title": "Tombol kembali tidak lagi menutup aplikasi",
+      "items": [
+        "Tombol kembali di HP kini menutup menu, jendela, dan Now Playing lebih dulu, lalu mundur halaman demi halaman sampai Beranda",
+        "Di Beranda, tombol kembali tidak lagi menutup aplikasi; tekan tombol Home HP untuk keluar ke layar utama sementara musik tetap menyala"
+      ],
+      "en": {
+        "title": "The back button no longer closes the app",
+        "items": [
+          "On phones, the back button now closes menus, dialogs, and Now Playing first, then steps back page by page to Home",
+          "On Home, the back button no longer closes the app; press your phone's Home button to go to the home screen while your music keeps playing"
+        ]
+      }
+    },
+    {
       "version": "1.7.1",
       "date": "2026-11-29",
       "title": "Banner selalu di paling atas",
