@@ -733,5 +733,6 @@ export const EN = {
   "{n} artist",
   "{n} artists"
  ],
- "Jeda pemutar {x} secara manual di halaman Streaming.": "Pause the {x} player manually on the Streaming page."
+ "Jeda pemutar {x} secara manual di halaman Streaming.": "Pause the {x} player manually on the Streaming page.",
+ "Tekan tombol Home untuk keluar ke layar utama. Musik tetap menyala.": "Press the Home button to go to your home screen. Your music keeps playing."
 };
