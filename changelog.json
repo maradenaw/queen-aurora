@@ -2,6 +2,22 @@
   "app": "Queen Aurora Music Player",
   "releases": [
     {
+      "version": "1.8.1",
+      "date": "2026-11-29",
+      "title": "Mini player lebih mudah dipakai di Mac dan Windows",
+      "items": [
+        "Bila browser belum mengizinkan minimize otomatis, mini player menampilkan jalan pintas keyboard untuk menyembunyikan jendela utama (⌘ + M di Mac, Windows + ↓ di Windows)",
+        "Mini player kini punya tombol untuk langsung kembali ke jendela utama Queen Aurora"
+      ],
+      "en": {
+        "title": "An easier mini player on Mac and Windows",
+        "items": [
+          "When the browser doesn't yet allow automatic minimizing, the mini player shows the keyboard shortcut to hide the main window (⌘ + M on Mac, Windows + ↓ on Windows)",
+          "The mini player now has a button to jump straight back to the main Queen Aurora window"
+        ]
+      }
+    },
+    {
       "version": "1.8.0",
       "date": "2026-11-29",
       "title": "Mini player menyembunyikan jendela utama",
