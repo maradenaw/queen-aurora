@@ -1,5 +1,5 @@
 // Queen Aurora Music Player — titik masuk aplikasi
-import { A, $, $$, esc, icon, fmtTime, toast, sheet, ask, menu, sortable, fillArt, pickFile } from './ui.js';
+import { A, $, $$, esc, icon, fmtTime, toast, sheet, ask, menu, closeMenu, sortable, fillArt, pickFile } from './ui.js';
 import { openDB, kv, requestPersistence } from './db.js';
 import { library, caps } from './library.js';
 import { playlists } from './playlists.js';
@@ -15,7 +15,7 @@ import { PROVIDERS as SXP } from './streaming.js';
 const SX_NAME = (k) => SXP[k]?.name || k;
 import { t as T, translateStatic, LANG } from './i18n.js';
 
-A.version = '1.7.1';
+A.version = '1.7.2';
 const DEFAULTS = {
   theme: 'dark', profile: 'adaptive', minimalPath: true, volume: 0.8, muted: false,
   eqEnabled: false, eq: [...EQ_PRESETS.Flat], preamp: 0, eqPreset: 'Flat', eqCustom: {}, clipGuard: true,
@@ -36,6 +36,48 @@ A.go = (route, { push = true } = {}) => {
   A.route = route; render(); $('#scroll').scrollTop = 0;
 };
 function back() { const r = stack.pop(); A.go(r || 'home', { push: false }); }
+
+// ---------------------------------------------------------------- tombol kembali HP
+// Kembali menutup menu/jendela/Now Playing dulu, lalu mundur per halaman sampai Beranda.
+// Di Beranda aplikasi yang terpasang tidak ikut tertutup (keluar ke layar utama lewat tombol Home HP).
+// Chrome melewati entri riwayat yang dibuat tanpa sentuhan pengguna, jadi entri cadangan hanya ditambah
+// tepat pada kejadian sentuhan/klik/tombol (maks. DEPTH); setiap tekan kembali memakai satu entri.
+const DEPTH = 60; let depth = 0, cancelled = false;
+const standalone = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+function onBack() {
+  if (document.querySelector('.menu')) { closeMenu(); return true; }
+  const sh = $('#sheet'); if (sh.classList.contains('open')) { (sh.querySelector('.sheet-head [data-close]') || sh.querySelector('[data-close]'))?.click(); return true; }
+  if (!$('#imm').hidden) { closeImm(); return true; }
+  if (!$('#np').hidden) { if ($('#np').classList.contains('panel-open')) npPanel(false); else closeNP(); return true; }
+  if (stack.length) { back(); return true; }
+  if (A.route !== 'home') { A.go('home', { push: false }); return true; }
+  return false;
+}
+function topUpBack() {
+  if (depth >= DEPTH || (navigator.userActivation && !navigator.userActivation.isActive)) return;
+  depth++; history.pushState({ qa: 'g', d: depth }, '');
+}
+function initBack() {
+  const st = history.state;
+  if (st && st.qa === 'g') depth = st.d; else history.replaceState({ qa: 'g', d: 0 }, '');
+  addEventListener('popstate', (e) => {
+    const st = e.state || history.state;
+    depth = st && st.qa === 'g' ? st.d : 0;
+    if (onBack()) return;
+    if (standalone()) {
+      // di Beranda aplikasi tetap terbuka (tidak ditutup); petunjuk ditampilkan sekali
+      let seen = false; try { seen = localStorage.getItem('qa-back-hint') === '1'; } catch (e) {}
+      if (!seen && matchMedia('(pointer: coarse)').matches) { toast(T('Tekan tombol Home untuk keluar ke layar utama. Musik tetap menyala.'), 5000); try { localStorage.setItem('qa-back-hint', '1'); } catch (e) {} }
+    } else history.go(-(depth + 1)); // di tab browser biasa: dari Beranda kembali ke situs sebelumnya
+  });
+  const o = { capture: true, passive: true };
+  addEventListener('pointerdown', (e) => { cancelled = false; if (e.pointerType === 'mouse') topUpBack(); }, o);
+  addEventListener('pointercancel', () => { cancelled = true; }, o); // geser/gulir bukan sentuhan
+  addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse' && !cancelled) topUpBack(); }, o);
+  addEventListener('touchend', () => { if (!cancelled) topUpBack(); }, o);
+  addEventListener('mousedown', topUpBack, o);
+  addEventListener('keydown', (e) => { if (e.key !== 'Escape') topUpBack(); }, o);
+}
 function render() {
   const r = A.route; A.applySearch = null;
   const top = r.split(':')[0];
@@ -281,7 +323,6 @@ function openNP(tab) {
   if (tab) npTab = tab;
   $('#np').hidden = false; $$('#npTabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === npTab));
   renderNpPanel(); A.vis[0].start(); A.vis[0].resize();
-  history.pushState({ np: 1 }, '');
 }
 function closeNP() { if ($('#np').hidden) return; npPanel(false); $('#np').hidden = true; A.vis[0].stop(); }
 const isPhone = () => matchMedia('(max-width: 820px)').matches;
@@ -320,7 +361,7 @@ function highlightLyric(t) {
   const el = $(`#npPanel .lyrics p[data-l="${idx}"]`); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 function bindNP() {
-  $('#npClose').innerHTML = icon('down'); $('#npClose').onclick = () => history.back();
+  $('#npClose').innerHTML = icon('down'); $('#npClose').onclick = () => closeNP();
   $('#npMore').innerHTML = icon('more');
   $('#npMore').onclick = (ev) => { const t = A.player.track; if (t) V.trackMenu(ev.currentTarget, t, [], 0); };
   $('#npLyr').innerHTML = icon('lyrics') + `<span>${T('Lirik')}</span>`; $('#npLyr').onclick = () => npPanel(true, 'lyrics');
@@ -337,11 +378,6 @@ function bindNP() {
   $('#npVis').innerHTML = icon('visual') + '<span>Visual</span>'; $('#npVis').onclick = (ev) => visMenu(ev.currentTarget);
   $('#npImm').innerHTML = icon('expand') + '<span>Immersive</span>'; $('#npImm').onclick = openImm;
   $('#npSleep').innerHTML = icon('timer') + '<span>Timer</span>'; $('#npSleep').onclick = (ev) => menu(ev.currentTarget, [['Mati', 0], ['15 menit', 15], ['30 menit', 30], ['45 menit', 45], ['60 menit', 60], ['Akhir lagu ini', 'end']].map(([n, v]) => ({ label: T(n), icon: 'timer', action: () => { A.player.setSleep(v); toast(v ? T('Timer tidur: {x}', { x: V.sleepText() }) : T('Timer tidur mati')); } })));
-  window.addEventListener('popstate', () => {
-    if (!$('#imm').hidden) closeImm();
-    else if (!$('#np').hidden && $('#np').classList.contains('panel-open')) { npPanel(false); history.pushState({ np: 1 }, ''); } // tombol kembali HP menutup panel dulu
-    else if (!$('#np').hidden) closeNP();
-  });
   A.vis[0].onStatus = (n) => ($('#npVisNote').textContent = n);
 }
 function visMenu(anchor) {
@@ -354,17 +390,17 @@ let idleT;
 function openImm() {
   $('#imm').hidden = false; A.vis[1].start(); A.vis[1].resize();
   if (A.settings.immFullscreen !== false && document.documentElement.requestFullscreen && !env.iOS) $('#imm').requestFullscreen().catch(() => {});
-  history.pushState({ imm: 1 }, ''); poke();
+  poke();
 }
 function closeImm() { $('#imm').hidden = true; A.vis[1].stop(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
 function poke() { $('#immUi').classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => $('#immUi').classList.add('idle'), 3000); }
 function bindImm() {
-  $('#immClose').innerHTML = icon('close'); $('#immClose').onclick = () => history.back();
+  $('#immClose').innerHTML = icon('close'); $('#immClose').onclick = () => closeImm();
   const names = { auto: 'Otomatis', spectrum: 'Dynamic Spectrum', waveform: 'Audio Waveform', ambient: 'Ambient Aurora', artwork: 'Album Art Reactive', off: 'Mati' };
   $('#immMode').textContent = T('Visual: {x}', { x: T(names[A.settings.visMode]) });
   $('#immMode').onclick = (ev) => visMenu(ev.currentTarget);
   $('#imm').addEventListener('pointermove', poke); $('#imm').addEventListener('click', poke);
-  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !$('#imm').hidden && A.settings.immFullscreen !== false && !env.iOS) history.back(); });
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !$('#imm').hidden && A.settings.immFullscreen !== false && !env.iOS) closeImm(); });
   A.vis[1].onStatus = (n) => ($('#immNote').textContent = n);
 }
 
@@ -423,10 +459,10 @@ function bindKeys() {
     else if (/^[sS]$/.test(k)) $('#btnShuffle').click(); else if (/^[rR]$/.test(k)) $('#btnRepeat').click();
     else if (/^[mM]$/.test(k)) $('#btnMute').click(); else if (/^[lL]$/.test(k)) p.track && A.toggleFav(p.track);
     else if (/^[qQ]$/.test(k)) queueSheet(); else if (/^[eE]$/.test(k)) V.eqSheet();
-    else if (/^[fF]$/.test(k)) ($('#imm').hidden ? openImm() : history.back());
+    else if (/^[fF]$/.test(k)) ($('#imm').hidden ? openImm() : closeImm());
     else if (k === '/') doit(() => A.go('search'));
     else if (k === '?') V.shortcutsSheet();
-    else if (k === 'Escape') { if (!$('#imm').hidden || !$('#np').hidden) history.back(); }
+    else if (k === 'Escape') { if (!$('#imm').hidden) closeImm(); else if (!$('#np').hidden) closeNP(); }
   });
 }
 
@@ -472,7 +508,7 @@ function registerSW() {
     setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
     let lastCheck = Date.now();
     document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastCheck > 5 * 60 * 1000) { lastCheck = Date.now(); reg.update().catch(() => {}); } });
-    if (new URLSearchParams(location.search).get('update') === '1') { history.replaceState(null, '', location.pathname); if (reg.waiting) U.onUpdateReady(reg.waiting); else reg.update().catch(() => {}); }
+    if (new URLSearchParams(location.search).get('update') === '1') { history.replaceState(history.state, '', location.pathname); if (reg.waiting) U.onUpdateReady(reg.waiting); else reg.update().catch(() => {}); }
   }).catch((e) => console.warn('SW', e));
   navigator.serviceWorker.addEventListener('message', (e) => { if (e.data === 'show-update') navigator.serviceWorker.getRegistration().then(r => r && r.waiting && U.onUpdateReady(r.waiting)); });
   // muat ulang hanya saat versi baru menggantikan versi lama (bukan pada kunjungan pertama)
@@ -492,7 +528,7 @@ async function boot() {
   A.player = new Player(A.engine, A.settings);
   A.vis = [new Visualizer($('#npCanvas'), A.engine, A.settings), new Visualizer($('#immCanvas'), A.engine, A.settings)];
   A.installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  buildNav(); bindBar(); bindNP(); bindImm(); bindKeys();
+  buildNav(); bindBar(); bindNP(); bindImm(); bindKeys(); initBack();
   await Promise.all([library.load(), playlists.load()]);
   await A.player.restore();
 
@@ -558,7 +594,7 @@ async function boot() {
   checkPermissions(); checkHandleTracks();
   const newUser = !library.list().length; // dinilai saat aplikasi dibuka
   setTimeout(() => U.whatsNew(newUser), 1200);
-  if (new URLSearchParams(location.search).get('aksi') === 'acak') { history.replaceState(null, '', location.pathname); A.action('shuffle'); }
+  if (new URLSearchParams(location.search).get('aksi') === 'acak') { history.replaceState(history.state, '', location.pathname); A.action('shuffle'); }
   // folder dipindai ulang otomatis bila izin masih berlaku (memantau perubahan folder)
   setTimeout(async () => { for (const f of library.folders.values()) if ((await library.folderPermission(f)) === 'granted') library.scanFolder(f).catch(() => {}); }, 1500);
   if (library.list().some(t => t.source === 'blob')) requestPersistence();
