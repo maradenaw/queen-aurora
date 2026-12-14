@@ -748,5 +748,9 @@ export const EN = {
  "Koneksi internet terputus. Lagu di perangkat tetap bisa diputar.": "Internet connection lost. Music on this device still plays.",
  "Tersambung kembali. Melanjutkan {x}.": "Back online. Resuming {x}.",
  "Internet tersambung kembali.": "Back online.",
- "siaran terputus karena koneksi internet. Akan disambung lagi otomatis saat koneksi pulih.": "the broadcast dropped because of the internet connection. It will reconnect automatically when the connection is back."
+ "siaran terputus karena koneksi internet. Akan disambung lagi otomatis saat koneksi pulih.": "the broadcast dropped because of the internet connection. It will reconnect automatically when the connection is back.",
+ "Memilih jalur otomatis. Di HP memakai jalur langsung (paling stabil untuk Bluetooth & layar terkunci); pemrosesan hanya aktif saat EQ, normalisasi, atau balance dinyalakan.": "Picks the path automatically. On phones it plays directly (most stable over Bluetooth and with the screen locked); processing is used only when EQ, normalization or balance is turned on.",
+ "Di iPhone/iPad, profil Adaptive memakai jalur langsung agar musik tetap berjalan saat layar terkunci. Pilih High Quality di Pengaturan untuk memakai EQ.": "On iPhone/iPad, the Adaptive profile plays directly so music keeps going with the screen locked. Choose High Quality in Settings to use the EQ.",
+ "Di HP, musik diputar lewat jalur langsung agar paling stabil (termasuk lewat Bluetooth di mobil). Saat EQ dinyalakan, suara diproses aplikasi; bila tersendat lewat Bluetooth dengan layar mati, matikan EQ.": "On phones, music plays directly for the most stable sound (including over Bluetooth in the car). When the EQ is on, the app processes the sound; if it stutters over Bluetooth with the screen off, turn the EQ off.",
+ "Radio: {x}": "Radio: {x}"
 };

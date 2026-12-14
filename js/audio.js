@@ -17,7 +17,7 @@ export const EQ_PRESETS = {
   'Treble Boost': [0, 0, 0, 0, 0, 1, 2, 4, 5, 6],
 };
 export const PROFILES = {
-  adaptive:   { name: 'Adaptive', desc: 'Memilih jalur pemrosesan otomatis sesuai sumber dan perangkat.' },
+  adaptive:   { name: 'Adaptive', desc: 'Memilih jalur otomatis. Di HP memakai jalur langsung (paling stabil untuk Bluetooth & layar terkunci); pemrosesan hanya aktif saat EQ, normalisasi, atau balance dinyalakan.' },
   standard:   { name: 'Standard', desc: 'Pemutaran langsung, paling hemat baterai/CPU. EQ & spektrum nonaktif.' },
   high:       { name: 'High Quality', desc: 'Menjaga karakter sumber; EQ hanya aktif bila Anda mengubahnya.' },
   audiophile: { name: 'Audiophile', desc: 'Jalur pemrosesan minimal + informasi teknis lengkap.' },
@@ -51,12 +51,26 @@ export class AudioEngine extends EventTarget {
 
   emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
 
-  /** Apakah profil saat ini memakai jalur Web Audio. */
-  wantGraph() {
+  /** Apakah profil saat ini mengizinkan jalur Web Audio (EQ, normalisasi, balance, spektrum). */
+  graphAllowed() {
     const p = this.s.profile;
+    if (typeof AudioContext === 'undefined' && typeof window.webkitAudioContext === 'undefined') return false;
     if (p === 'standard') return false;
-    if (p === 'adaptive') return !env.iOS; // iOS: jalur langsung agar musik tetap jalan saat layar terkunci
-    return typeof AudioContext !== 'undefined';
+    if (p === 'adaptive' && env.iOS) return false; // iOS: jalur langsung agar musik tetap jalan saat layar terkunci
+    return true;
+  }
+  /** Apakah ada pemrosesan yang memang diminta pengguna. */
+  needsProcessing() {
+    const s = this.s, eq = s.eq || EQ_PRESETS.Flat;
+    return (s.eqEnabled && (eq.some(g => g !== 0) || (s.preamp || 0) !== 0)) || !!s.normalize || (s.balance || 0) !== 0;
+  }
+  /** Apakah jalur Web Audio dipakai sekarang.
+   *  HP (Android) + Adaptive: jalur langsung seperti radio, karena Web Audio di HP mudah tersendat/terdengar tenggelam
+   *  lewat Bluetooth atau saat layar mati. Web Audio baru dipakai bila EQ/normalisasi/balance dinyalakan. */
+  wantGraph() {
+    if (!this.graphAllowed()) return false;
+    if (this.s.profile === 'adaptive' && env.mobile) return this.needsProcessing();
+    return true;
   }
 
   makeEl(radio = false) {
@@ -65,7 +79,7 @@ export class AudioEngine extends EventTarget {
     el.crossOrigin = radio ? null : 'anonymous';
     el.setAttribute('playsinline', '');
     if (!radio) {
-      for (const ev of ['timeupdate', 'ended', 'play', 'pause', 'error', 'loadedmetadata', 'waiting', 'playing', 'durationchange']) {
+      for (const ev of ['timeupdate', 'ended', 'play', 'pause', 'error', 'loadedmetadata', 'waiting', 'playing', 'durationchange', 'seeked']) {
         el.addEventListener(ev, (e) => { if (this.els[this.active] === el && this.sourceKind === 'local') this.emit(ev, e); });
       }
     } else {
@@ -76,13 +90,14 @@ export class AudioEngine extends EventTarget {
 
   /** (Re)bangun elemen dan jalur. Dipanggil saat profil berubah. */
   build(graph) {
+    this.building = true;
     const prev = this.els[this.active];
     const state = prev ? { src: prev.src, t: prev.currentTime, playing: !prev.paused } : null;
     this.els.forEach(el => { el.pause(); el.removeAttribute('src'); el.load(); });
     this.els = [this.makeEl(), this.makeEl()]; this.active = 0; this.fade = [1, 1];
     this.graph = graph;
     if (graph) this.ensureGraph();
-    this.applyVolume(); this.applyAll();
+    this.applyVolume(); this.applyAll(); this.building = false;
     if (this.s.outputId) this.setOutput(this.s.outputId, true);
     if (state && state.src) {
       const el = this.els[0]; el.src = state.src;
@@ -147,7 +162,10 @@ export class AudioEngine extends EventTarget {
     return { graph, minimal, eqActive, preampActive, rgActive, balanceActive, limiterActive };
   }
 
-  applyAll() { this.applyEQ(); this.applyBalance(); this.applyGain(); this.wire(); this.emit('state', this.state()); }
+  applyAll() {
+    // jalur menyesuaikan diri: mis. EQ dinyalakan di HP → pindah ke Web Audio; dimatikan lagi → kembali ke jalur langsung
+    if (!this.building && this.wantGraph() !== this.graph) { this.build(this.wantGraph()); return; }
+    this.applyEQ(); this.applyBalance(); this.applyGain(); this.wire(); this.emit('state', this.state()); }
 
   applyEQ() {
     if (!this.nodes) return;
@@ -166,7 +184,7 @@ export class AudioEngine extends EventTarget {
   }
   setTrackGain(db) { this.currentGain = (typeof db === 'number' && isFinite(db)) ? db : 0; this.applyGain(); this.wire(); this.emit('state', this.state()); }
 
-  setProfile(p) { this.s.profile = p; const g = this.wantGraph(); if (g !== this.graph) this.build(g); else this.applyAll(); }
+  setProfile(p) { this.s.profile = p; this.applyAll(); }
 
   // ---------------------------------------------------------------- volume & fade
   setVolume(v) { this.volume = Math.max(0, Math.min(1, v)); this.applyVolume(); }
@@ -176,7 +194,7 @@ export class AudioEngine extends EventTarget {
     const curve = v * v; // kurva lebih alami untuk telinga
     if (this.graph && this.nodes) {
       this.nodes.master.gain.value = curve;
-      this.els.forEach((el, i) => { el.volume = 1; const g = this.elNodes.get(el); if (g) g.gain.value = this.fade[i]; });
+      this.els.forEach((el, i) => { el.volume = 1; const g = this.elNodes.get(el); if (g && !this.ramping) g.gain.value = this.fade[i]; });
     } else this.els.forEach((el, i) => { el.volume = Math.max(0, Math.min(1, curve * this.fade[i])); });
     this.radioEl.volume = curve;
   }
@@ -208,7 +226,15 @@ export class AudioEngine extends EventTarget {
     this.active = to;
     const inc = this.els[to], out = this.els[from];
     this.cancelFade();
-    if (seconds > 0 && !env.iOS) {
+    const gin = this.graph && this.elNodes && this.elNodes.get(inc), gout = this.graph && this.elNodes && this.elNodes.get(out);
+    if (seconds > 0 && !env.iOS && gin && gout) {
+      // crossfade di jalur Web Audio: dijadwalkan di utas audio, tetap mulus walau layar mati
+      const t = this.ctx.currentTime; this.ramping = true;
+      gin.gain.cancelScheduledValues(t); gin.gain.setValueAtTime(0, t); gin.gain.linearRampToValueAtTime(1, t + seconds);
+      gout.gain.cancelScheduledValues(t); gout.gain.setValueAtTime(gout.gain.value, t); gout.gain.linearRampToValueAtTime(0, t + seconds);
+      this.fade[to] = 1; this.fade[from] = 1; inc.play().catch(() => {});
+      this.fadeTimer = setTimeout(() => { this.cancelFade(); out.pause(); }, seconds * 1000 + 150);
+    } else if (seconds > 0 && !env.iOS) {
       this.fade[to] = 0; this.applyVolume(); inc.play().catch(() => {});
       const t0 = performance.now();
       this.fadeTimer = setInterval(() => {
@@ -221,7 +247,15 @@ export class AudioEngine extends EventTarget {
     }
     this.emit('swap'); this.emit('state', this.state());
   }
-  cancelFade() { if (this.fadeTimer) { clearInterval(this.fadeTimer); this.fadeTimer = null; } }
+  cancelFade() {
+    if (this.fadeTimer) { clearInterval(this.fadeTimer); clearTimeout(this.fadeTimer); this.fadeTimer = null; }
+    if (this.ramping) {
+      this.ramping = false;
+      const t = this.ctx.currentTime;
+      this.els.forEach(el => { const g = this.elNodes.get(el); if (g) { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(1, t); } });
+      this.fade = [1, 1]; this.applyVolume();
+    }
+  }
 
   async play() {
     await this.resume();
@@ -265,8 +299,9 @@ export class AudioEngine extends EventTarget {
   // ---------------------------------------------------------------- kemampuan per sumber
   capabilities(kind = this.sourceKind) {
     const graph = this.graph && kind === 'local';
+    const can = this.graphAllowed() && kind === 'local'; // bisa diaktifkan (jalur pindah otomatis saat dinyalakan)
     return {
-      eq: graph, balance: graph && !!(this.nodes ? this.nodes.pan : true), normalization: graph,
+      eq: can, balance: can && !!(this.nodes ? this.nodes.pan : true), normalization: can,
       spectrum: graph, waveform: graph, ambient: true, albumArt: kind === 'local',
       crossfade: kind === 'local' && !env.iOS, deviceSelect: env.sinkId || env.ctxSinkId,
       techInfo: kind === 'local',
@@ -328,7 +363,16 @@ export class AudioEngine extends EventTarget {
       return true;
     } catch (e) { if (!silent) this.emit('output-error', e); return false; }
   }
+  /** Bangun ulang AudioContext (mis. setelah Bluetooth tersambung/terputus) agar tidak memakai format keluaran lama. */
+  resetGraph() {
+    if (!this.ctx) return;
+    const old = this.ctx; this.cancelFade();
+    this.ctx = null; this.nodes = null; this.elNodes = null;
+    if (this.graph) this.build(true);
+    try { old.close(); } catch (e) {}
+  }
   async onDeviceChange() {
+    if (env.mobile && this.graph && this.ctx) this.resetGraph();
     const list = await this.devices();
     if (this.s.outputId && !list.some(d => d.deviceId === this.s.outputId)) {
       await this.setOutput('', true);

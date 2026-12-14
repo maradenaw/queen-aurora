@@ -1,7 +1,7 @@
 // Queen Aurora — koordinator pemutaran (satu-satunya pengendali suara: tidak ada dua sumber berbunyi bersamaan)
 import { Queue } from './queue.js';
 import { library } from './library.js';
-import { kv } from './db.js';
+import { kv, db } from './db.js';
 import { aiffToWav, canPlay } from './metadata.js';
 import { t as T } from './i18n.js';
 
@@ -19,7 +19,8 @@ export class Player extends EventTarget {
     e.addEventListener('ended', () => this.onEnded());
     e.addEventListener('error', () => this.onError());
     for (const ev of ['play', 'pause', 'loadedmetadata', 'durationchange', 'waiting', 'playing']) e.addEventListener(ev, () => { this.emit('status'); this.syncMediaSession(); });
-    for (const ev of ['radio-play', 'radio-pause', 'radio-playing', 'radio-waiting']) e.addEventListener(ev, () => this.emit('status'));
+    for (const ev of ['radio-play', 'radio-pause', 'radio-playing', 'radio-waiting']) e.addEventListener(ev, () => { this.emit('status'); this.syncState(); });
+    e.addEventListener('seeked', () => this.syncPosition());
     e.addEventListener('radio-error', () => this.emit('radio-error', this.station));
     e.addEventListener('swap', () => this.emit('status'));
     this.initMediaSession();
@@ -228,11 +229,28 @@ export class Player extends EventTarget {
   initMediaSession() {
     if (!('mediaSession' in navigator)) return;
     const ms = navigator.mediaSession; const set = (a, f) => { try { ms.setActionHandler(a, f); } catch (e) {} };
-    set('play', () => this.toggle()); set('pause', () => this.engine.pause());
-    set('nexttrack', () => this.next()); set('previoustrack', () => this.prev());
+    // "play" dari mobil/headset harus memutar, bukan membalik status (mis. saat Bluetooth tersambung lagi)
+    set('play', () => { if (!this.playing) this.toggle(); }); set('pause', () => { if (this.playing) this.engine.pause(); });
+    // tombol next/prev di setir mobil: lagu berikutnya, atau stasiun berikutnya saat radio diputar
+    set('nexttrack', () => (this.mode === 'radio' ? this.stepStation(1) : this.next()));
+    set('previoustrack', () => (this.mode === 'radio' ? this.stepStation(-1) : this.prev()));
     set('seekto', (d) => d.seekTime != null && this.seek(d.seekTime));
     set('seekforward', () => this.seekBy(10)); set('seekbackward', () => this.seekBy(-10));
     set('stop', () => this.engine.pause());
+  }
+  /** Pindah ke stasiun berikutnya/sebelumnya di "Stasiun Saya" (urutan sama seperti di menu Radio). */
+  async stepStation(d) {
+    const list = (await db.all('stations')).sort((a, b) => (b.fav - a.fav) || (b.addedAt || 0) - (a.addedAt || 0));
+    if (!list.length) return;
+    const i = list.findIndex(x => x.id === this.station?.id || x.url === this.station?.url);
+    const st = list[((i < 0 ? -d : i) + d + list.length) % list.length];
+    this.playStation(st); this.emit('toast', T('Radio: {x}', { x: st.name }));
+  }
+  syncState() { if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = this.playing ? 'playing' : 'paused'; } catch (e) {} }
+  syncPosition() {
+    if (!('mediaSession' in navigator) || this.mode !== 'local') return;
+    const d = this.engine.duration;
+    try { if (d && isFinite(d) && navigator.mediaSession.setPositionState) navigator.mediaSession.setPositionState({ duration: d, position: Math.min(d, Math.max(0, this.engine.currentTime || 0)), playbackRate: 1 }); } catch (e) {}
   }
   async syncMediaSession() {
     if (!('mediaSession' in navigator)) return;
@@ -243,9 +261,8 @@ export class Player extends EventTarget {
       } else if (this.track) {
         const t = this.track; const art = await library.artUrl(t);
         ms.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album, artwork: art ? [{ src: art, sizes: '512x512' }] : [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] });
-        const d = this.engine.duration;
-        if (d && isFinite(d) && ms.setPositionState) ms.setPositionState({ duration: d, position: Math.min(d, this.engine.currentTime || 0), playbackRate: 1 });
-      }
+        this.syncPosition();
+      } else if (ms.setPositionState) { try { ms.setPositionState(); } catch (e) {} }
       ms.playbackState = this.playing ? 'playing' : 'paused';
     } catch (e) {}
   }

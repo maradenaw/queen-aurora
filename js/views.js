@@ -719,7 +719,7 @@ export async function renderSettings() {
   chk('minimal', v => (s.minimalPath = v)); chk('normalize', v => (s.normalize = v)); chk('clipGuard', v => (s.clipGuard = v));
   chk('visTimeline', v => (s.visTimeline = v)); chk('immFull', v => (s.immFullscreen = v));
   const rng = (id, fn) => { const el = $('#' + id); if (!el) return; const upd = () => el.style.setProperty('--p', ((el.value - el.min) / (el.max - el.min) * 100) + '%'); upd(); el.oninput = () => { fn(+el.value); upd(); }; el.onchange = () => { save(); updateReport(); }; };
-  rng('balance', v => { s.balance = v / 100; $('#balLbl').textContent = balText(s.balance); e.applyBalance(); e.wire(); });
+  rng('balance', v => { s.balance = v / 100; $('#balLbl').textContent = balText(s.balance); e.applyAll(); });
   rng('crossfade', v => { s.crossfade = v; $('#cfLbl').textContent = v ? T('{n} detik', { n: v }) : T('Mati'); });
   rng('visIntensity', v => (s.visIntensity = v / 100)); rng('visSensitivity', v => (s.visSensitivity = v / 100));
   $('#visMode').onchange = (ev) => { s.visMode = ev.target.value; save(); };
@@ -745,7 +745,8 @@ export function eqSheet() {
   const presetNames = [...Object.keys(EQ_PRESETS), ...Object.keys(custom)];
   const cur = s.eqPreset || 'Flat';
   const lab = (f) => f >= 1000 ? (f / 1000) + 'k' : f;
-  const sh = sheet(`${cap.eq ? '' : `<div class="note">${icon('info')}<span>${T(A.player.mode === 'radio' ? 'EQ tidak dapat diterapkan pada siaran radio karena data audionya tidak dapat diakses aplikasi web.' : 'EQ tidak aktif pada profil Standard (jalur langsung).')} ${A.player.mode === 'radio' ? '' : `<button class="btn sm" id="toAdaptive">${T('Ganti ke Adaptive')}</button>`}</span></div>`}
+  const sh = sheet(`${cap.eq ? '' : `<div class="note">${icon('info')}<span>${T(A.player.mode === 'radio' ? 'EQ tidak dapat diterapkan pada siaran radio karena data audionya tidak dapat diakses aplikasi web.' : env.iOS && s.profile === 'adaptive' ? 'Di iPhone/iPad, profil Adaptive memakai jalur langsung agar musik tetap berjalan saat layar terkunci. Pilih High Quality di Pengaturan untuk memakai EQ.' : 'EQ tidak aktif pada profil Standard (jalur langsung).')} ${A.player.mode === 'radio' || (env.iOS && s.profile === 'adaptive') ? '' : `<button class="btn sm" id="toAdaptive">${T('Ganti ke Adaptive')}</button>`}</span></div>`}
+    ${cap.eq && env.mobile && !env.iOS ? `<div class="note">${icon('info')}<span>${T('Di HP, musik diputar lewat jalur langsung agar paling stabil (termasuk lewat Bluetooth di mobil). Saat EQ dinyalakan, suara diproses aplikasi; bila tersendat lewat Bluetooth dengan layar mati, matikan EQ.')}</span></div>` : ''}
     ${s.profile === 'audiophile' && s.minimalPath !== false ? `<div class="note">${icon('info')}<span>${T('Profil Audiophile sedang memakai jalur minimal, jadi EQ dilewati. Matikan "Jalur pemrosesan minimal" di Pengaturan untuk memakai EQ.')}</span></div>` : ''}
     <div class="eq-top"><label class="switch" title="${T('EQ aktif')}"><input type="checkbox" id="eqOn" ${s.eqEnabled ? 'checked' : ''}><i></i></label><b>EQ</b>
       <select class="field" id="eqPreset">${presetNames.map(n => `<option ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('')}${presetNames.includes(cur) ? '' : `<option selected>Custom</option>`}</select>
