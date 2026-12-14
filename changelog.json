@@ -2,6 +2,32 @@
   "app": "Queen Aurora Music Player",
   "releases": [
     {
+      "version": "1.10.0",
+      "date": "2026-12-14",
+      "title": "Suara musik lebih stabil di HP dan Bluetooth mobil",
+      "items": [
+        "Di HP, lagu di perangkat kini diputar lewat jalur langsung seperti radio, jadi suaranya stabil dan tidak tenggelam saat tersambung Bluetooth (mis. di mobil) atau layar terkunci",
+        "Pemrosesan suara hanya aktif saat EQ, normalisasi, atau balance dinyalakan, dan otomatis kembali ke jalur langsung saat dimatikan",
+        "Saat perangkat Bluetooth tersambung atau terputus, pengolah suara disiapkan ulang agar tidak memakai format keluaran lama",
+        "Crossfade antarlagu kini berjalan mulus walau layar mati",
+        "Tombol play di mobil atau headset tidak lagi menjeda lagu yang sedang diputar",
+        "Saat radio diputar, tombol lagu berikutnya/sebelumnya di setir mobil berpindah ke stasiun berikutnya/sebelumnya di Stasiun Saya",
+        "Status putar/jeda dan posisi lagu di layar mobil, notifikasi, dan layar kunci selalu sesuai"
+      ],
+      "en": {
+        "title": "More stable music on phones and car Bluetooth",
+        "items": [
+          "On phones, music on the device now plays directly like the radio, so it stays stable and full over Bluetooth (e.g. in the car) or with the screen locked",
+          "Sound processing is used only when EQ, normalization or balance is on, and switches back to direct playback when turned off",
+          "When a Bluetooth device connects or disconnects, the audio engine is set up again so it never keeps an old output format",
+          "Crossfade between songs stays smooth with the screen off",
+          "The play button on the car or headset no longer pauses a song that is already playing",
+          "While the radio plays, the next/previous buttons on the steering wheel switch to the next/previous station in My Stations",
+          "Play/pause state and song position on the car display, notification and lock screen always match"
+        ]
+      }
+    },
+    {
       "version": "1.9.0",
       "date": "2026-11-29",
       "title": "Lampu indikator jaringan di Streaming dan Radio",

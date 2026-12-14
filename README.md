@@ -73,6 +73,7 @@ Tabel ini sudah diuji di Chrome. Dukungan di Safari mengikuti spesifikasi Apple 
 - **Bit-perfect / akses eksklusif DAC:** tidak tersedia di aplikasi web. Suara selalu melewati mixer sistem operasi. Aplikasi menampilkan status pemrosesan yang sebenarnya, termasuk bila terjadi resampling.
 - **Gapless:** tidak sempurna. Lagu berikutnya disiapkan lebih awal agar jedanya sesingkat mungkin.
 - **iPhone/iPad:** musik bisa berhenti saat layar dikunci bila profil selain Adaptive dipakai. Crossfade tidak tersedia. iOS dapat menghapus data aplikasi web yang lama tidak dibuka.
+- **HP Android & Bluetooth (mis. di mobil):** dengan profil Adaptive, musik diputar lewat jalur langsung seperti radio agar suaranya stabil. Saat EQ, normalisasi, atau balance dinyalakan, suara diproses aplikasi (Web Audio); lewat Bluetooth dengan layar mati jalur ini bisa kurang stabil, jadi matikan EQ bila suara tersendat. Tombol next/prev di setir mobil saat radio diputar berpindah antarstasiun di Stasiun Saya.
 - **Radio:** alamat stream harus `https://`. EQ, spektrum, dan judul lagu dari siaran tidak tersedia, karena data audio dari server lain tidak bisa diproses aplikasi web.
 - **Integrasi Spotify penuh** (masuk dengan akun Spotify di dalam aplikasi): ditunda. Aturan pengembang Spotify membatasi aplikasi baru pada 5 pengguna dan penggunaan nonkomersial.
 - **Streaming di HP saat layar terkunci:** browser HP biasanya menghentikan pemutar sematan. Lagu lokal dan radio tetap berjalan.
