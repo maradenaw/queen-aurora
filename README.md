@@ -72,9 +72,9 @@ Tabel ini sudah diuji di Chrome. Dukungan di Safari mengikuti spesifikasi Apple 
 
 - **Bit-perfect / akses eksklusif DAC:** tidak tersedia di aplikasi web. Suara selalu melewati mixer sistem operasi. Aplikasi menampilkan status pemrosesan yang sebenarnya, termasuk bila terjadi resampling.
 - **Gapless:** tidak sempurna. Lagu berikutnya disiapkan lebih awal agar jedanya sesingkat mungkin.
-- **iPhone/iPad:** musik bisa berhenti saat layar dikunci bila profil selain Adaptive dipakai. Crossfade tidak tersedia. iOS dapat menghapus data aplikasi web yang lama tidak dibuka.
-- **HP Android & Bluetooth (mis. di mobil):** dengan profil Adaptive, musik diputar lewat jalur langsung seperti radio agar suaranya stabil. Saat EQ, normalisasi, atau balance dinyalakan, suara diproses aplikasi (Web Audio); lewat Bluetooth dengan layar mati jalur ini bisa kurang stabil, jadi matikan EQ bila suara tersendat. Tombol next/prev di setir mobil saat radio diputar berpindah antarstasiun di Stasiun Saya.
-- **Radio:** alamat stream harus `https://`. EQ, spektrum, dan judul lagu dari siaran tidak tersedia, karena data audio dari server lain tidak bisa diproses aplikasi web.
+- **iPhone/iPad:** gunakan profil Standard agar musik tetap berjalan saat layar dikunci; dengan Audiophile musik bisa berhenti di latar belakang. Crossfade tidak tersedia. iOS dapat menghapus data aplikasi web yang lama tidak dibuka.
+- **Suara selalu asli:** tidak ada equalizer, normalisasi, atau balance di aplikasi. Profil **Standard** (bawaan) diputar langsung oleh sistem dan paling stabil, termasuk lewat Bluetooth di mobil dan saat layar terkunci. Profil **Audiophile** memakai jalur minimal (hanya volume) dengan spektrum visual dan informasi teknis. Untuk mengatur bass/treble, pakai equalizer di HP, komputer, atau headset. Tombol next/prev di setir mobil saat radio diputar berpindah antarstasiun di Stasiun Saya.
+- **Radio:** alamat stream harus `https://`. Spektrum dan judul lagu dari siaran tidak tersedia, karena data audio dari server lain tidak bisa diproses aplikasi web.
 - **Integrasi Spotify penuh** (masuk dengan akun Spotify di dalam aplikasi): ditunda. Aturan pengembang Spotify membatasi aplikasi baru pada 5 pengguna dan penggunaan nonkomersial.
 - **Streaming di HP saat layar terkunci:** browser HP biasanya menghentikan pemutar sematan. Lagu lokal dan radio tetap berjalan.
 - **Tombol kembali:** di Chrome Android versi lama (sebelum 120) dan browser lain, penahanan tombol kembali di Beranda bergantung pada jumlah sentuhan sebelumnya di aplikasi.
@@ -96,4 +96,4 @@ Salin seluruh isi folder ke hosting baru, tanpa perubahan kode. Hosting harus me
 
 ## 10. Tombol pintas (desktop)
 
-`Spasi` putar/jeda · `N`/`P` berikutnya/sebelumnya · `←`/`→` mundur/maju 10 detik · `↑`/`↓` volume · `S` acak · `R` ulangi · `M` bisukan · `L` favorit · `Q` antrean · `E` equalizer · `F` Immersive · `/` cari · `?` daftar pintasan.
+`Spasi` putar/jeda · `N`/`P` berikutnya/sebelumnya · `←`/`→` mundur/maju 10 detik · `↑`/`↓` volume · `S` acak · `R` ulangi · `M` bisukan · `L` favorit · `Q` antrean · `F` Immersive · `/` cari · `?` daftar pintasan.

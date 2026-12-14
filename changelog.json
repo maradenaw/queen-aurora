@@ -2,6 +2,26 @@
   "app": "Queen Aurora Music Player",
   "releases": [
     {
+      "version": "1.11.0",
+      "date": "2026-12-14",
+      "title": "Suara selalu asli: Equalizer dihapus, profil audio tinggal dua",
+      "items": [
+        "Profil audio kini hanya Standard (bawaan, paling stabil termasuk lewat Bluetooth) dan Audiophile (jalur minimal dengan spektrum dan info teknis)",
+        "Profil Adaptive dan High Quality dihapus; pengguna yang memakainya otomatis pindah ke Standard",
+        "Equalizer, pelindung clipping, normalisasi volume, dan balance dihapus agar suara tidak lagi tenggelam atau naik-turun. Gunakan equalizer di pengaturan HP, komputer, atau headset",
+        "Tombol Equalizer di pemutar, tombol pintas E, dan banner equalizer diganti banner Streaming"
+      ],
+      "en": {
+        "title": "Always the original sound: Equalizer removed, two audio profiles",
+        "items": [
+          "Audio profiles are now Standard (default, most stable including over Bluetooth) and Audiophile (minimal path with the spectrum and technical details)",
+          "The Adaptive and High Quality profiles are removed; anyone using them moves to Standard automatically",
+          "The equalizer, clipping guard, volume normalization and balance are removed so the sound no longer drops or pumps. Use the equalizer in your phone, computer or headset settings",
+          "The Equalizer button, the E shortcut and the equalizer banner are replaced by a Streaming banner"
+        ]
+      }
+    },
+    {
       "version": "1.10.0",
       "date": "2026-12-14",
       "title": "Suara musik lebih stabil di HP dan Bluetooth mobil",

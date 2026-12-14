@@ -70,19 +70,19 @@
       }
     },
     {
-      "id": "eq",
+      "id": "streaming",
       "page": "settings",
-      "art": "eq",
-      "eyebrow": "EQUALIZER 10 BAND",
-      "title": "Atur suara sesuai selera Anda",
-      "text": "Preset siap pakai dan profil Audiophile untuk telinga yang teliti.",
-      "cta": "Buka equalizer",
-      "action": "eq",
+      "art": "cloud",
+      "eyebrow": "STREAMING",
+      "title": "Spotify, YouTube, dan lainnya dalam satu aplikasi",
+      "text": "Tempel tautan lagu atau playlist, lalu putar langsung dari pemutar resminya.",
+      "cta": "Buka Streaming",
+      "action": "go:streaming",
       "en": {
-        "eyebrow": "10-BAND EQUALIZER",
-        "title": "Tune the sound to your taste",
-        "text": "Ready-made presets and an Audiophile profile for careful ears.",
-        "cta": "Open equalizer"
+        "eyebrow": "STREAMING",
+        "title": "Spotify, YouTube and more in one app",
+        "text": "Paste a song or playlist link and play it right in the official player.",
+        "cta": "Open Streaming"
       }
     }
   ]
