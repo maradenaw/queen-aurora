@@ -6,7 +6,7 @@ import { techLabel, isHiRes, canPlay, formatName } from './metadata.js';
 import { db, kv, uid, storageEstimate } from './db.js';
 import * as RD from './radiodir.js';
 import * as U from './updates.js';
-import { PROFILES, EQ_PRESETS, EQ_FREQS, env, fmtRate } from './audio.js';
+import { PROFILES, env, fmtRate } from './audio.js';
 import { t as T, LANG, LOCALE, LANGS, langPref, setLang, langLabel } from './i18n.js';
 import { mountBoard } from './board.js';
 import * as SX from './streaming.js';
@@ -667,15 +667,11 @@ export async function renderSettings() {
 
   <div class="set-card"><h3>${icon('speaker')}${T('Profil audio')}</h3><p>${T('Menentukan jalur pemrosesan suara. Status pemrosesan ditampilkan apa adanya.')}</p>
     <div class="profiles" id="profiles">${Object.entries(PROFILES).map(([k, p]) => `<button class="profile ${s.profile === k ? 'on' : ''}" data-p="${k}"><b>${p.name}</b><small>${T(p.desc)}</small></button>`).join('')}</div>
-    ${s.profile === 'audiophile' ? `<div class="set-row"><div class="lbl"><b>${T('Jalur pemrosesan minimal')}</b><small>${T('Lewati EQ, normalisasi, balance, dan limiter — hanya volume.')}</small></div>${sw('minimal', s.minimalPath !== false)}</div>` : ''}
-    ${env.iOS ? `<div class="note">${icon('info')}<span>${T('Di iPhone/iPad, profil Adaptive memakai jalur langsung agar musik tetap berjalan saat layar dikunci. Profil lain mengaktifkan EQ tetapi musik bisa berhenti di latar belakang.')}</span></div>` : ''}
+    ${env.iOS ? `<div class="note">${icon('info')}<span>${T('Di iPhone/iPad, gunakan Standard agar musik tetap berjalan saat layar dikunci. Dengan Audiophile, musik bisa berhenti di latar belakang.')}</span></div>` : ''}
     <div class="report" id="report"></div></div>
 
   <div class="set-card"><h3>${icon('eq')}${T('Suara')}</h3>
-    <div class="set-row"><div class="lbl"><b>${T('Equalizer 10 band')}</b><small>${T(cap.eq ? 'Untuk lagu lokal' : 'Tidak tersedia di profil Standard')}</small></div><button class="btn sm" data-act="eq">${icon('eq')}${T('Buka EQ')}</button></div>
-    <div class="set-row"><div class="lbl"><b>${T('Normalisasi volume')}</b><small>${T('Memakai tag ReplayGain bila ada di file. Lagu tanpa tag tidak diubah.')}</small></div>${sw('normalize', s.normalize, !cap.normalization)}</div>
-    <div class="set-row"><div class="lbl"><b>${T('Pelindung clipping')}</b><small>${T('Menurunkan preamp otomatis + limiter agar EQ tidak membuat suara pecah.')}</small></div>${sw('clipGuard', s.clipGuard !== false, !cap.eq)}</div>
-    <div class="set-row"><div class="lbl"><b>${T('Balance kiri/kanan')}</b><small id="balLbl">${balText(s.balance)}</small></div><input type="range" id="balance" min="-100" max="100" value="${Math.round((s.balance || 0) * 100)}" ${cap.balance ? '' : 'disabled'}></div>
+    <p>${T('Suara diputar apa adanya dari file. Untuk mengatur bass, treble, atau keseimbangan kiri/kanan, gunakan equalizer di pengaturan HP, komputer, atau headset Anda.')}</p>
     <div class="set-row"><div class="lbl"><b>Crossfade</b><small id="cfLbl">${s.crossfade ? T('{n} detik', { n: s.crossfade }) : T('Mati — lagu berikutnya disiapkan lebih awal agar jeda sesingkat mungkin')}</small></div><input type="range" id="crossfade" min="0" max="12" value="${s.crossfade || 0}" ${cap.crossfade ? '' : 'disabled'}></div>
     ${cap.crossfade ? '' : `<small class="muted">${T('Crossfade tidak tersedia di iPhone/iPad karena volume tidak dapat diatur oleh aplikasi web.')}</small>`}
     <div class="set-row"><div class="lbl"><b>Gapless</b><small>${T('Tidak sempurna di aplikasi web: transisi dipercepat dengan menyiapkan lagu berikutnya, tetapi jeda sangat singkat mungkin masih terdengar.')}</small></div></div></div>
@@ -716,10 +712,8 @@ export async function renderSettings() {
   seg('visQuality', 'visQuality', () => A.vis.forEach(v => v.resize()));
   $('#profiles').onclick = (ev) => { const b = ev.target.closest('[data-p]'); if (!b) return; e.setProfile(b.dataset.p); save(); renderSettings(); };
   const chk = (id, fn) => { const el = $('#' + id); if (el) el.onchange = () => { fn(el.checked); save(); e.applyAll(); updateReport(); }; };
-  chk('minimal', v => (s.minimalPath = v)); chk('normalize', v => (s.normalize = v)); chk('clipGuard', v => (s.clipGuard = v));
   chk('visTimeline', v => (s.visTimeline = v)); chk('immFull', v => (s.immFullscreen = v));
   const rng = (id, fn) => { const el = $('#' + id); if (!el) return; const upd = () => el.style.setProperty('--p', ((el.value - el.min) / (el.max - el.min) * 100) + '%'); upd(); el.oninput = () => { fn(+el.value); upd(); }; el.onchange = () => { save(); updateReport(); }; };
-  rng('balance', v => { s.balance = v / 100; $('#balLbl').textContent = balText(s.balance); e.applyAll(); });
   rng('crossfade', v => { s.crossfade = v; $('#cfLbl').textContent = v ? T('{n} detik', { n: v }) : T('Mati'); });
   rng('visIntensity', v => (s.visIntensity = v / 100)); rng('visSensitivity', v => (s.visSensitivity = v / 100));
   $('#visMode').onchange = (ev) => { s.visMode = ev.target.value; save(); };
@@ -735,49 +729,9 @@ export async function renderSettings() {
   const updateReport = () => { const r = $('#report'); if (r) r.innerHTML = `<b style="color:var(--text)">${T('Pemrosesan saat ini')}</b><ul>${e.processingReport(A.player.track).map(l => `<li>${esc(l)}</li>`).join('')}</ul>`; };
   updateReport();
 }
-const balText = (b) => !b ? T('Tengah') : b < 0 ? T('Kiri {n}%', { n: Math.round(-b * 100) }) : T('Kanan {n}%', { n: Math.round(b * 100) });
 export function sleepText() { const sl = A.player.sleep; if (!sl) return T('Mati'); if (sl.endOfTrack) return T('Setelah lagu ini selesai'); return T('Berhenti pukul {x}', { x: new Date(sl.at).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) }); }
 
-// ---------------------------------------------------------------- Equalizer
-export function eqSheet() {
-  const s = A.settings, e = A.engine; const cap = e.capabilities();
-  const custom = s.eqCustom || {};
-  const presetNames = [...Object.keys(EQ_PRESETS), ...Object.keys(custom)];
-  const cur = s.eqPreset || 'Flat';
-  const lab = (f) => f >= 1000 ? (f / 1000) + 'k' : f;
-  const sh = sheet(`${cap.eq ? '' : `<div class="note">${icon('info')}<span>${T(A.player.mode === 'radio' ? 'EQ tidak dapat diterapkan pada siaran radio karena data audionya tidak dapat diakses aplikasi web.' : env.iOS && s.profile === 'adaptive' ? 'Di iPhone/iPad, profil Adaptive memakai jalur langsung agar musik tetap berjalan saat layar terkunci. Pilih High Quality di Pengaturan untuk memakai EQ.' : 'EQ tidak aktif pada profil Standard (jalur langsung).')} ${A.player.mode === 'radio' || (env.iOS && s.profile === 'adaptive') ? '' : `<button class="btn sm" id="toAdaptive">${T('Ganti ke Adaptive')}</button>`}</span></div>`}
-    ${cap.eq && env.mobile && !env.iOS ? `<div class="note">${icon('info')}<span>${T('Di HP, musik diputar lewat jalur langsung agar paling stabil (termasuk lewat Bluetooth di mobil). Saat EQ dinyalakan, suara diproses aplikasi; bila tersendat lewat Bluetooth dengan layar mati, matikan EQ.')}</span></div>` : ''}
-    ${s.profile === 'audiophile' && s.minimalPath !== false ? `<div class="note">${icon('info')}<span>${T('Profil Audiophile sedang memakai jalur minimal, jadi EQ dilewati. Matikan "Jalur pemrosesan minimal" di Pengaturan untuk memakai EQ.')}</span></div>` : ''}
-    <div class="eq-top"><label class="switch" title="${T('EQ aktif')}"><input type="checkbox" id="eqOn" ${s.eqEnabled ? 'checked' : ''}><i></i></label><b>EQ</b>
-      <select class="field" id="eqPreset">${presetNames.map(n => `<option ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('')}${presetNames.includes(cur) ? '' : `<option selected>Custom</option>`}</select>
-      <button class="btn sm" id="eqReset">Reset</button><button class="btn sm" id="eqSave">${T('Simpan preset')}</button><button class="icon-btn sm" id="eqMore" aria-label="${T('Lainnya')}">${icon('more')}</button></div>
-    <div class="eq ${s.eqEnabled && cap.eq ? '' : 'off'}" id="eqBands">
-      <div class="band pre"><b id="vpre">${fmtDb(s.preamp || 0)}</b><input type="range" min="-12" max="12" step="0.5" value="${s.preamp || 0}" data-pre aria-label="Preamp"><span>Preamp</span></div>
-      ${EQ_FREQS.map((f, i) => `<div class="band"><b id="v${i}">${fmtDb((s.eq || [])[i] || 0)}</b><input type="range" min="-12" max="12" step="0.5" value="${(s.eq || [])[i] || 0}" data-b="${i}" aria-label="${lab(f)} Hz"><span>${lab(f)}</span></div>`).join('')}
-    </div>
-    <p class="faint" style="font-size:12px;margin:10px 0 0">${T(s.clipGuard !== false ? 'Pelindung clipping aktif: preamp diturunkan otomatis sebesar penguatan band tertinggi, ditambah limiter.' : 'Pelindung clipping mati: penguatan besar bisa membuat suara pecah.')}</p>`, { title: 'Equalizer', wide: true });
-  const paint = () => sh.body.querySelectorAll('input[type=range]').forEach(r => r.style.setProperty('--p', ((+r.value + 12) / 24 * 100) + '%'));
-  paint();
-  const apply = () => { e.applyAll(); A.save(); paint(); };
-  sh.body.querySelector('#eqBands').oninput = (ev) => {
-    const r = ev.target; if (r.dataset.pre !== undefined) { s.preamp = +r.value; $('#vpre').textContent = fmtDb(s.preamp); }
-    else { const i = +r.dataset.b; s.eq = [...(s.eq || EQ_PRESETS.Flat)]; s.eq[i] = +r.value; $('#v' + i).textContent = fmtDb(s.eq[i]); s.eqPreset = 'Custom'; $('#eqPreset').value = 'Custom'; if (!$('#eqPreset').value) { $('#eqPreset').insertAdjacentHTML('beforeend', '<option selected>Custom</option>'); } }
-    apply();
-  };
-  $('#eqOn').onchange = (ev) => { s.eqEnabled = ev.target.checked; $('#eqBands').classList.toggle('off', !(s.eqEnabled && cap.eq)); apply(); };
-  $('#eqPreset').onchange = (ev) => { const n = ev.target.value; const v = EQ_PRESETS[n] || custom[n]?.bands; if (!v) return; s.eq = [...v]; s.preamp = custom[n]?.preamp ?? 0; s.eqPreset = n; s.eqEnabled = true; sh.close(); A.save(); e.applyAll(); eqSheet(); };
-  $('#eqReset').onclick = () => { s.eq = [...EQ_PRESETS.Flat]; s.preamp = 0; s.eqPreset = 'Flat'; sh.close(); apply(); eqSheet(); };
-  $('#eqSave').onclick = async () => { const n = await ask(T('Nama preset'), { placeholder: T('mis. Headphone Saya') }); if (!n) return; s.eqCustom = { ...(s.eqCustom || {}), [n]: { bands: [...(s.eq || EQ_PRESETS.Flat)], preamp: s.preamp || 0 } }; s.eqPreset = n; A.save(); toast(T('Preset "{x}" disimpan', { x: n })); eqSheet(); };
-  $('#eqMore').onclick = (ev) => menu(ev.currentTarget, [
-    { label: T('Ekspor preset (JSON)'), icon: 'download', action: () => download('queen-aurora-eq.json', JSON.stringify({ app: 'Queen Aurora', type: 'eq-presets', current: { bands: s.eq, preamp: s.preamp }, custom: s.eqCustom || {} }, null, 2), 'application/json') },
-    { label: T('Impor preset (JSON)'), icon: 'upload', action: async () => { const [f] = await pickFile('.json,application/json'); if (!f) return; try { const j = JSON.parse(await f.text()); const c = j.custom || {}; for (const [k, v] of Object.entries(c)) if (!Array.isArray(v.bands) || v.bands.length !== 10) delete c[k]; s.eqCustom = { ...(s.eqCustom || {}), ...c }; A.save(); toast(T('{n} preset diimpor', { n: Object.keys(c).length })); eqSheet(); } catch (err) { toast(T('File preset tidak valid')); } } },
-    Object.keys(custom).includes(cur) && { label: T('Hapus preset "{x}"', { x: cur }), icon: 'trash', danger: true, action: () => { delete s.eqCustom[cur]; s.eqPreset = 'Custom'; A.save(); eqSheet(); } },
-  ]);
-  const ta = $('#toAdaptive'); if (ta) ta.onclick = () => { e.setProfile('adaptive'); A.save(); sh.close(); eqSheet(); };
-}
-const fmtDb = (v) => (v > 0 ? '+' : '') + (+v).toFixed(v % 1 ? 1 : 0);
-
 export function shortcutsSheet() {
-  const rows = [['Spasi', 'Putar / jeda'], ['N / P', 'Lagu berikutnya / sebelumnya'], ['← / →', 'Mundur / maju 10 detik'], ['↑ / ↓', 'Volume naik / turun'], ['S', 'Acak'], ['R', 'Ulangi: mati → semua → satu'], ['M', 'Bisukan'], ['L', 'Favorit lagu ini'], ['Q', 'Antrean'], ['E', 'Equalizer'], ['F', 'Mode Immersive'], ['/', 'Cari'], ['Esc', 'Tutup panel']].map(([k, v]) => [T(k), T(v)]);
+  const rows = [['Spasi', 'Putar / jeda'], ['N / P', 'Lagu berikutnya / sebelumnya'], ['← / →', 'Mundur / maju 10 detik'], ['↑ / ↓', 'Volume naik / turun'], ['S', 'Acak'], ['R', 'Ulangi: mati → semua → satu'], ['M', 'Bisukan'], ['L', 'Favorit lagu ini'], ['Q', 'Antrean'], ['F', 'Mode Immersive'], ['/', 'Cari'], ['Esc', 'Tutup panel']].map(([k, v]) => [T(k), T(v)]);
   sheet(`<dl class="kv">${rows.map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd>${v}</dd>`).join('')}</dl><p class="faint" style="font-size:12px;margin-top:12px">${T('Tombol media keyboard (⏯ ⏭ ⏮) dan kontrol Now Playing sistem juga berfungsi.')}</p>`, { title: T('Tombol pintas') });
 }

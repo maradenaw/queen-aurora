@@ -1,27 +1,15 @@
-// Queen Aurora — mesin audio adaptif
-// Jalur "langsung"  : elemen audio → macOS/Windows/Android/iOS (tanpa pemrosesan aplikasi).
-// Jalur "Web Audio" : elemen → preamp → normalisasi → EQ 10 band → balance → pelindung clipping → volume → keluaran.
+// Queen Aurora — mesin audio
+// Standard   : elemen audio → sistem operasi (tanpa pemrosesan aplikasi). Paling stabil, termasuk lewat Bluetooth & layar terkunci.
+// Audiophile : elemen → volume → keluaran (Web Audio, jalur minimal) + spektrum & informasi teknis. Suara tidak diubah.
 // Radio selalu memakai jalur langsung (data audio siaran dari server lain tidak bisa diproses aplikasi web).
 import { t as T } from './i18n.js';
 
-export const EQ_FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
-export const EQ_PRESETS = {
-  'Flat':         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  'Pop':          [-1, 1, 3, 4, 3, 0, -1, -1, 1, 2],
-  'Rock':         [5, 4, 2, -1, -2, -1, 2, 3, 4, 5],
-  'Jazz':         [3, 2, 1, 2, -1, -1, 0, 1, 2, 3],
-  'Classical':    [4, 3, 2, 1, -1, -1, 0, 2, 3, 4],
-  'Acoustic':     [3, 3, 2, 1, 1, 1, 2, 2, 2, 1],
-  'Vocal':        [-2, -2, -1, 1, 3, 4, 4, 3, 1, 0],
-  'Bass Boost':   [6, 5, 4, 2, 0, 0, 0, 0, 0, 0],
-  'Treble Boost': [0, 0, 0, 0, 0, 1, 2, 4, 5, 6],
-};
 export const PROFILES = {
-  adaptive:   { name: 'Adaptive', desc: 'Memilih jalur otomatis. Di HP memakai jalur langsung (paling stabil untuk Bluetooth & layar terkunci); pemrosesan hanya aktif saat EQ, normalisasi, atau balance dinyalakan.' },
-  standard:   { name: 'Standard', desc: 'Pemutaran langsung, paling hemat baterai/CPU. EQ & spektrum nonaktif.' },
-  high:       { name: 'High Quality', desc: 'Menjaga karakter sumber; EQ hanya aktif bila Anda mengubahnya.' },
-  audiophile: { name: 'Audiophile', desc: 'Jalur pemrosesan minimal + informasi teknis lengkap.' },
+  standard:   { name: 'Standard', desc: 'Diputar langsung oleh sistem: paling stabil (termasuk lewat Bluetooth dan saat layar terkunci) dan paling hemat baterai.' },
+  audiophile: { name: 'Audiophile', desc: 'Jalur minimal tanpa mengubah suara (hanya volume), ditambah spektrum visual dan informasi teknis lengkap.' },
 };
+/** Profil lama (Adaptive, High Quality) dipindah ke Standard. */
+export const normProfile = (p) => (PROFILES[p] ? p : 'standard');
 
 export const env = (() => {
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
@@ -32,8 +20,6 @@ export const env = (() => {
     ctxSinkId: typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype,
   };
 })();
-
-const dB = (g) => Math.pow(10, g / 20);
 
 export class AudioEngine extends EventTarget {
   constructor(settings) {
@@ -51,26 +37,10 @@ export class AudioEngine extends EventTarget {
 
   emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
 
-  /** Apakah profil saat ini mengizinkan jalur Web Audio (EQ, normalisasi, balance, spektrum). */
-  graphAllowed() {
-    const p = this.s.profile;
-    if (typeof AudioContext === 'undefined' && typeof window.webkitAudioContext === 'undefined') return false;
-    if (p === 'standard') return false;
-    if (p === 'adaptive' && env.iOS) return false; // iOS: jalur langsung agar musik tetap jalan saat layar terkunci
-    return true;
-  }
-  /** Apakah ada pemrosesan yang memang diminta pengguna. */
-  needsProcessing() {
-    const s = this.s, eq = s.eq || EQ_PRESETS.Flat;
-    return (s.eqEnabled && (eq.some(g => g !== 0) || (s.preamp || 0) !== 0)) || !!s.normalize || (s.balance || 0) !== 0;
-  }
-  /** Apakah jalur Web Audio dipakai sekarang.
-   *  HP (Android) + Adaptive: jalur langsung seperti radio, karena Web Audio di HP mudah tersendat/terdengar tenggelam
-   *  lewat Bluetooth atau saat layar mati. Web Audio baru dipakai bila EQ/normalisasi/balance dinyalakan. */
+  /** Jalur Web Audio hanya untuk profil Audiophile. */
   wantGraph() {
-    if (!this.graphAllowed()) return false;
-    if (this.s.profile === 'adaptive' && env.mobile) return this.needsProcessing();
-    return true;
+    if (typeof AudioContext === 'undefined' && typeof window.webkitAudioContext === 'undefined') return false;
+    return normProfile(this.s.profile) === 'audiophile';
   }
 
   makeEl(radio = false) {
@@ -112,15 +82,9 @@ export class AudioEngine extends EventTarget {
       const c = this.ctx;
       const n = this.nodes = {};
       n.bus = c.createGain();
-      n.preamp = c.createGain();
-      n.rg = c.createGain();
-      n.eq = EQ_FREQS.map((f, i) => { const b = c.createBiquadFilter(); b.type = i === 0 ? 'lowshelf' : i === 9 ? 'highshelf' : 'peaking'; b.frequency.value = f; b.Q.value = 1.41; b.gain.value = 0; return b; });
-      n.pan = c.createStereoPanner ? c.createStereoPanner() : null;
-      n.limiter = c.createDynamicsCompressor();
-      Object.assign(n.limiter, {}); n.limiter.threshold.value = -1; n.limiter.knee.value = 0; n.limiter.ratio.value = 20; n.limiter.attack.value = 0.003; n.limiter.release.value = 0.1;
       n.master = c.createGain();
       n.analyser = c.createAnalyser(); n.analyser.fftSize = 2048; n.analyser.smoothingTimeConstant = 0.78;
-      n.master.connect(n.analyser); n.analyser.connect(c.destination);
+      n.bus.connect(n.master); n.master.connect(n.analyser); n.analyser.connect(c.destination);
       this.elNodes = new WeakMap();
     }
     for (const el of this.els) {
@@ -128,63 +92,19 @@ export class AudioEngine extends EventTarget {
       const src = this.ctx.createMediaElementSource(el); const g = this.ctx.createGain();
       src.connect(g); g.connect(this.nodes.bus); this.elNodes.set(el, g);
     }
-    this.wire();
-  }
-
-  /** Susun rangkaian sesuai pengaturan. Jalur minimal = bus → volume → keluaran. */
-  wire() {
-    if (!this.nodes) return;
-    const n = this.nodes;
-    [n.bus, n.preamp, n.rg, ...n.eq, n.pan, n.limiter].filter(Boolean).forEach(x => { try { x.disconnect(); } catch (e) {} });
-    const chain = [n.bus];
-    const st = this.state();
-    if (!st.minimal) {
-      if (st.preampActive || st.eqActive) chain.push(n.preamp);
-      if (st.rgActive) chain.push(n.rg);
-      if (st.eqActive) chain.push(...n.eq);
-      if (st.balanceActive && n.pan) chain.push(n.pan);
-      if (st.limiterActive) chain.push(n.limiter);
-    }
-    chain.push(n.master);
-    for (let i = 0; i < chain.length - 1; i++) chain[i].connect(chain[i + 1]);
   }
 
   /** Status pemrosesan sebenarnya (bukan klaim). */
-  state() {
-    const s = this.s; const eq = s.eq || EQ_PRESETS.Flat;
-    const graph = this.graph && this.sourceKind === 'local';
-    const minimal = graph && s.profile === 'audiophile' && s.minimalPath !== false;
-    const eqActive = graph && !minimal && s.eqEnabled && eq.some(g => g !== 0);
-    const preampActive = graph && !minimal && s.eqEnabled && (s.preamp || 0) !== 0;
-    const rgActive = graph && !minimal && s.normalize && this.currentGain !== 0;
-    const balanceActive = graph && !minimal && (s.balance || 0) !== 0;
-    const limiterActive = graph && !minimal && s.clipGuard !== false && (eqActive || preampActive || rgActive);
-    return { graph, minimal, eqActive, preampActive, rgActive, balanceActive, limiterActive };
-  }
+  state() { const graph = this.graph && this.sourceKind === 'local'; return { graph, minimal: graph }; }
 
   applyAll() {
-    // jalur menyesuaikan diri: mis. EQ dinyalakan di HP → pindah ke Web Audio; dimatikan lagi → kembali ke jalur langsung
     if (!this.building && this.wantGraph() !== this.graph) { this.build(this.wantGraph()); return; }
-    this.applyEQ(); this.applyBalance(); this.applyGain(); this.wire(); this.emit('state', this.state()); }
-
-  applyEQ() {
-    if (!this.nodes) return;
-    const eq = this.s.eq || EQ_PRESETS.Flat; const t = this.ctx.currentTime;
-    this.nodes.eq.forEach((b, i) => b.gain.setTargetAtTime(this.s.eqEnabled ? eq[i] : 0, t, 0.02));
-    // pelindung clipping: kurangi preamp sebesar penguatan band tertinggi
-    let pre = this.s.eqEnabled ? (this.s.preamp || 0) : 0;
-    if (this.s.clipGuard !== false && this.s.eqEnabled) pre -= Math.max(0, ...eq);
-    this.nodes.preamp.gain.setTargetAtTime(dB(pre), t, 0.02);
+    this.emit('state', this.state());
   }
-  applyBalance() { if (this.nodes && this.nodes.pan) this.nodes.pan.pan.value = Math.max(-1, Math.min(1, this.s.balance || 0)); }
-  applyGain() {
-    if (!this.nodes) return;
-    const g = Math.max(-15, Math.min(10, this.currentGain || 0));
-    this.nodes.rg.gain.value = this.s.normalize ? dB(g) : 1;
-  }
-  setTrackGain(db) { this.currentGain = (typeof db === 'number' && isFinite(db)) ? db : 0; this.applyGain(); this.wire(); this.emit('state', this.state()); }
+  /** ReplayGain tidak lagi dipakai (suara selalu asli); nilai disimpan hanya untuk informasi. */
+  setTrackGain(db) { this.currentGain = (typeof db === 'number' && isFinite(db)) ? db : 0; }
 
-  setProfile(p) { this.s.profile = p; this.applyAll(); }
+  setProfile(p) { this.s.profile = normProfile(p); this.applyAll(); }
 
   // ---------------------------------------------------------------- volume & fade
   setVolume(v) { this.volume = Math.max(0, Math.min(1, v)); this.applyVolume(); }
@@ -299,9 +219,7 @@ export class AudioEngine extends EventTarget {
   // ---------------------------------------------------------------- kemampuan per sumber
   capabilities(kind = this.sourceKind) {
     const graph = this.graph && kind === 'local';
-    const can = this.graphAllowed() && kind === 'local'; // bisa diaktifkan (jalur pindah otomatis saat dinyalakan)
     return {
-      eq: can, balance: can && !!(this.nodes ? this.nodes.pan : true), normalization: can,
       spectrum: graph, waveform: graph, ambient: true, albumArt: kind === 'local',
       crossfade: kind === 'local' && !env.iOS, deviceSelect: env.sinkId || env.ctxSinkId,
       techInfo: kind === 'local',
@@ -323,18 +241,11 @@ export class AudioEngine extends EventTarget {
   processingReport(track) {
     const st = this.state(), out = this.outputInfo(), lines = [];
     if (this.sourceKind === 'radio') {
-      lines.push(T('Radio: diputar langsung oleh sistem. EQ & spektrum tidak tersedia untuk siaran dari server lain.'));
+      lines.push(T('Radio: diputar langsung oleh sistem. Spektrum tidak tersedia untuk siaran dari server lain.'));
       return lines;
     }
     if (!st.graph) lines.push(T('Jalur langsung: audio diteruskan ke sistem tanpa pemrosesan aplikasi.'));
-    else if (st.minimal) lines.push(T('Jalur minimal: hanya pengaturan volume (Web Audio, 32-bit float).'));
-    else {
-      const p = [];
-      if (st.eqActive) p.push(T('EQ 10 band')); if (st.preampActive) p.push('preamp'); if (st.rgActive) p.push(T('normalisasi ReplayGain {x} dB', { x: (this.currentGain > 0 ? '+' : '') + this.currentGain.toFixed(1) }));
-      if (st.balanceActive) p.push('balance'); if (st.limiterActive) p.push(T('pelindung clipping'));
-      lines.push('Web Audio (32-bit float)' + (p.length ? ': ' + p.join(', ') : ': ' + T('tanpa efek aktif')));
-    }
-    if (this.s.normalize && st.graph && !st.rgActive && !st.minimal) lines.push(T('Normalisasi: lagu ini tidak memiliki tag ReplayGain, jadi volumenya tidak diubah.'));
+    else lines.push(T('Jalur minimal: hanya pengaturan volume (Web Audio, 32-bit float).'));
     const sr = track?.tech?.sampleRate;
     if (st.graph && out.sampleRate && sr) {
       lines.push(sr === out.sampleRate ? T('Tanpa resampling di aplikasi ({x}).', { x: fmtRate(sr) }) : T('Resampling {a} → {b} (mengikuti keluaran sistem).', { a: fmtRate(sr), b: fmtRate(out.sampleRate) }));

@@ -15,8 +15,8 @@ const DEFAULTS = [
     en: { eyebrow: 'TIP', title: 'Find any song in a moment', text: 'Search titles, artists, albums, genres, even years at once.', cta: 'Start searching' } },
   { id: 'radio', page: 'radio', art: 'radio', eyebrow: 'RADIO INTERNET', title: 'Radio Indonesia dan dunia, langsung', text: 'Gen FM, Prambors, RRI, hingga BBC dalam satu tempat.', cta: 'Jelajahi radio', action: 'go:radio',
     en: { eyebrow: 'INTERNET RADIO', title: 'Live radio from Indonesia and the world', text: 'Gen FM, Prambors, RRI, and the BBC in one place.', cta: 'Browse radio' } },
-  { id: 'eq', page: 'settings', art: 'eq', eyebrow: 'EQUALIZER 10 BAND', title: 'Atur suara sesuai selera Anda', text: 'Preset siap pakai dan profil Audiophile untuk telinga yang teliti.', cta: 'Buka equalizer', action: 'eq',
-    en: { eyebrow: '10-BAND EQUALIZER', title: 'Tune the sound to your taste', text: 'Ready-made presets and an Audiophile profile for careful ears.', cta: 'Open equalizer' } },
+  { id: 'streaming', page: 'settings', art: 'cloud', eyebrow: 'STREAMING', title: 'Spotify, YouTube, dan lainnya dalam satu aplikasi', text: 'Tempel tautan lagu atau playlist, lalu putar langsung dari pemutar resminya.', cta: 'Buka Streaming', action: 'go:streaming',
+    en: { eyebrow: 'STREAMING', title: 'Spotify, YouTube and more in one app', text: 'Paste a song or playlist link and play it right in the official player.', cta: 'Open Streaming' } },
 ];
 let list = DEFAULTS;
 let timer = null, idx = 0, slides = [], closed = new Set();
@@ -28,7 +28,7 @@ const ART = {
   disc: '<svg viewBox="0 0 110 96"><circle cx="55" cy="48" r="44" fill="none" stroke="rgba(242,241,236,.5)" stroke-width="2"/><circle cx="55" cy="48" r="30" fill="none" stroke="rgba(242,241,236,.25)" stroke-width="2"/><circle cx="55" cy="48" r="9" fill="#d9b56a"/></svg>',
   search: '<svg viewBox="0 0 100 96"><circle cx="42" cy="42" r="26" fill="none" stroke="#F2F1EC" stroke-width="6"/><path d="M62 62 L84 84" stroke="#d9b56a" stroke-width="8" stroke-linecap="round"/></svg>',
   radio: '<svg viewBox="0 0 110 96"><circle cx="55" cy="52" r="7" fill="#d9b56a"/><path d="M38 35 A24 24 0 0 0 38 69 M72 35 A24 24 0 0 1 72 69" fill="none" stroke="#F2F1EC" stroke-width="4" stroke-linecap="round"/><path d="M26 23 A40 40 0 0 0 26 81 M84 23 A40 40 0 0 1 84 81" fill="none" stroke="rgba(242,241,236,.45)" stroke-width="4" stroke-linecap="round"/></svg>',
-  eq: '<svg viewBox="0 0 110 96">' + [[15, 60], [35, 34], [55, 24], [75, 44], [95, 66]].map(([x, y], i) => `<line x1="${x}" y1="14" x2="${x}" y2="84" stroke="rgba(242,241,236,.3)" stroke-width="3" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="7" fill="${i === 2 ? '#d9b56a' : '#F2F1EC'}"/>`).join('') + '</svg>',
+  cloud: '<svg viewBox="0 0 110 96"><path d="M30 70 H82 A16 16 0 0 0 80 38 A24 24 0 0 0 34 44 A13 13 0 0 0 30 70 Z" fill="none" stroke="#F2F1EC" stroke-width="4" stroke-linejoin="round"/><path d="M50 58 L62 50 L50 42 Z" fill="#d9b56a"/></svg>',
 };
 
 /** Muat daftar kampanye terbaru dari campaigns.json; daftar bawaan tetap dipakai bila gagal. */

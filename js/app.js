@@ -3,7 +3,7 @@ import { A, $, $$, esc, icon, fmtTime, toast, sheet, ask, menu, closeMenu, sorta
 import { openDB, kv, requestPersistence } from './db.js';
 import { library, caps } from './library.js';
 import { playlists } from './playlists.js';
-import { AudioEngine, EQ_PRESETS, env } from './audio.js';
+import { AudioEngine, env, normProfile } from './audio.js';
 import { Player } from './player.js';
 import { Visualizer, paletteFromUrl } from './visualizer.js';
 import { techLabel, isHiRes, formatName } from './metadata.js';
@@ -16,11 +16,10 @@ import { net } from './net.js';
 const SX_NAME = (k) => SXP[k]?.name || k;
 import { t as T, translateStatic, LANG } from './i18n.js';
 
-A.version = '1.10.0';
+A.version = '1.11.0';
 const DEFAULTS = {
-  theme: 'dark', profile: 'adaptive', minimalPath: true, volume: 0.8, muted: false,
-  eqEnabled: false, eq: [...EQ_PRESETS.Flat], preamp: 0, eqPreset: 'Flat', eqCustom: {}, clipGuard: true,
-  normalize: false, balance: 0, crossfade: 0, outputId: '', shuffle: false, repeat: 'off',
+  theme: 'dark', profile: 'standard', volume: 0.8, muted: false,
+  crossfade: 0, outputId: '', shuffle: false, repeat: 'off',
   visMode: 'auto', visTheme: 'aurora', visIntensity: 1, visSensitivity: 1, visQuality: 'balanced', visTimeline: true, immFullscreen: true,
 };
 
@@ -202,7 +201,6 @@ A.action = async (act, arg) => {
       case 'resume': A.player.resumeLocal(); break;
       case 'new-playlist': { const n = await ask(T('Nama playlist baru'), { placeholder: T('mis. Perjalanan Pagi') }); if (n) { const p = await playlists.create(n); A.go('playlist:' + p.id); } break; }
       case 'import-m3u': { const [f] = await pickFile('.m3u,.m3u8,audio/x-mpegurl'); if (!f) return; const r = await playlists.fromM3U(await f.text(), f.name.replace(/\.m3u8?$/i, '')); toast(T('{n} lagu cocok', { n: r.matched }) + (r.missing ? ', ' + T('{n} tidak ditemukan di pustaka', { n: r.missing }) : '')); A.go('playlist:' + r.playlist.id); break; }
-      case 'eq': V.eqSheet(); break;
       case 'install': if (A.installPrompt) { A.installPrompt.prompt(); const r = await A.installPrompt.userChoice; if (r.outcome === 'accepted') { A.installPrompt = null; updateInstallBtn(); } } else installHelp(); break;
       case 'shortcuts': V.shortcutsSheet(); break;
     }
@@ -310,7 +308,6 @@ function bindBar() {
   $('#btnNext').innerHTML = $('#npNext').innerHTML = $('#immNext').innerHTML = icon('next');
   $('#btnQueue').innerHTML = icon('queue'); $('#btnQueue').onclick = queueSheet;
   $('#btnLyrics').innerHTML = icon('lyrics'); $('#btnLyrics').onclick = () => openNP('lyrics');
-  $('#btnEQ').innerHTML = icon('eq'); $('#btnEQ').onclick = () => V.eqSheet();
   $('#btnMini').innerHTML = icon('mini'); $('#btnMini').onclick = openMini;
   $('#btnImm').innerHTML = icon('expand'); $('#btnImm').onclick = openImm;
   $('#plArt').onclick = $('#plMeta').onclick = () => (onStream() ? A.go('streaming') : openNP());
@@ -374,7 +371,7 @@ function renderNpPanel() {
   if (npTab === 'details') {
     const t = p.track; const out = A.engine.outputInfo();
     panel.innerHTML = t ? `<dl class="kv">${[[T('Format'), techLabel(t.tech)], [T('Kontainer'), t.tech?.container], ['Lossless', t.tech?.lossless == null ? null : t.tech.lossless ? T('Ya') : T('Tidak')], ['Bitrate', t.tech?.bitrate ? t.tech.bitrate + ' kbps' : null], [T('Diputar'), T('{n} kali', { n: t.playCount || 0 })], ['Rating', t.rating ? '★'.repeat(t.rating) : '—'], ['Genre', t.genre]].filter(([, v]) => v != null && v !== '').map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
-      <div class="report"><b style="color:var(--text)">${T('Profil')}: ${esc(({ adaptive: 'Adaptive', standard: 'Standard', high: 'High Quality', audiophile: 'Audiophile' })[A.settings.profile])}</b><ul>${A.engine.processingReport(t).map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>
+      <div class="report"><b style="color:var(--text)">${T('Profil')}: ${esc(({ standard: 'Standard', audiophile: 'Audiophile' })[A.settings.profile])}</b><ul>${A.engine.processingReport(t).map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>
       <div class="row-end" style="justify-content:flex-start"><button class="btn sm" id="npInfo">${icon('info')}${T('Info lengkap')}</button><button class="btn sm" id="npAddPl">${icon('playlist')}${T('Tambah ke playlist')}</button></div>`
       : p.station ? `<div class="report"><ul>${A.engine.processingReport(null).map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>` : `<p class="muted">${T('Belum ada lagu.')}</p>`;
     const i = $('#npInfo'); if (i) i.onclick = () => V.infoSheet(t);
@@ -410,7 +407,6 @@ function bindNP() {
     const end = (e) => { if (y0 == null) return; const dy = e.clientY - y0; y0 = null; $('#npRight').style.transform = ''; if (dy > 70) npPanel(false); };
     head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end); }
   $('#npTabs').onclick = (ev) => { const b = ev.target.closest('[data-tab]'); if (!b) return; npTab = b.dataset.tab; $$('#npTabs button').forEach(x => x.classList.toggle('on', x === b)); renderNpPanel(); };
-  $('#npEQ').innerHTML = icon('eq') + '<span>Equalizer</span>'; $('#npEQ').onclick = () => V.eqSheet();
   $('#npVis').innerHTML = icon('visual') + '<span>Visual</span>'; $('#npVis').onclick = (ev) => visMenu(ev.currentTarget);
   $('#npImm').innerHTML = icon('expand') + '<span>Immersive</span>'; $('#npImm').onclick = openImm;
   $('#npSleep').innerHTML = icon('timer') + '<span>Timer</span>'; $('#npSleep').onclick = (ev) => menu(ev.currentTarget, [['Mati', 0], ['15 menit', 15], ['30 menit', 30], ['45 menit', 45], ['60 menit', 60], ['Akhir lagu ini', 'end']].map(([n, v]) => ({ label: T(n), icon: 'timer', action: () => { A.player.setSleep(v); toast(v ? T('Timer tidur: {x}', { x: V.sleepText() }) : T('Timer tidur mati')); } })));
@@ -521,7 +517,7 @@ function bindKeys() {
     else if (/^[nN]$/.test(k)) p.next(); else if (/^[pP]$/.test(k)) p.prev();
     else if (/^[sS]$/.test(k)) $('#btnShuffle').click(); else if (/^[rR]$/.test(k)) $('#btnRepeat').click();
     else if (/^[mM]$/.test(k)) $('#btnMute').click(); else if (/^[lL]$/.test(k)) p.track && A.toggleFav(p.track);
-    else if (/^[qQ]$/.test(k)) queueSheet(); else if (/^[eE]$/.test(k)) V.eqSheet();
+    else if (/^[qQ]$/.test(k)) queueSheet();
     else if (/^[fF]$/.test(k)) ($('#imm').hidden ? openImm() : closeImm());
     else if (k === '/') doit(() => A.go('search'));
     else if (k === '?') V.shortcutsSheet();
@@ -585,6 +581,9 @@ async function boot() {
   try { caches.open('qa-meta').then((c) => c.put('lang', new Response(LANG))).catch(() => {}); } catch (e) {} // bahasa untuk notifikasi latar belakang
   await openDB();
   A.settings = { ...DEFAULTS, ...(await kv.get('settings', {})) };
+  // 1.11.0: Equalizer, normalisasi, dan balance dihapus; profil lama (Adaptive/High Quality) menjadi Standard
+  A.settings.profile = normProfile(A.settings.profile);
+  for (const k of ['eqEnabled', 'eq', 'preamp', 'eqPreset', 'eqCustom', 'clipGuard', 'normalize', 'balance', 'minimalPath']) delete A.settings[k];
   A.applyTheme();
   A.engine = new AudioEngine(A.settings);
   A.engine.setVolume(A.settings.volume); A.engine.setMuted(!!A.settings.muted);
