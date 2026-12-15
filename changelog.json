@@ -2,6 +2,22 @@
   "app": "Queen Aurora Music Player",
   "releases": [
     {
+      "version": "1.11.1",
+      "date": "2026-12-15",
+      "title": "Alamat baru: queenaurora.id",
+      "items": [
+        "Queen Aurora kini hanya tersedia di https://queenaurora.id",
+        "Membuka alamat lama otomatis dialihkan ke alamat baru. Silakan instal ulang aplikasi dari queenaurora.id"
+      ],
+      "en": {
+        "title": "New address: queenaurora.id",
+        "items": [
+          "Queen Aurora is now only available at https://queenaurora.id",
+          "Opening the old address automatically takes you to the new one. Please reinstall the app from queenaurora.id"
+        ]
+      }
+    },
+    {
       "version": "1.11.0",
       "date": "2026-12-14",
       "title": "Suara selalu asli: Equalizer dihapus, profil audio tinggal dua",
