@@ -16,7 +16,7 @@ import { net } from './net.js';
 const SX_NAME = (k) => SXP[k]?.name || k;
 import { t as T, translateStatic, LANG } from './i18n.js';
 
-A.version = '1.11.0';
+A.version = '1.11.1';
 const DEFAULTS = {
   theme: 'dark', profile: 'standard', volume: 0.8, muted: false,
   crossfade: 0, outputId: '', shuffle: false, repeat: 'off',
